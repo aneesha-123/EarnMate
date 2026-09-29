@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="../EarnMate.Application/EarnMate.Application.csproj" />
+  <Project Path="../EarnMate.Domain/EarnMate.Domain.csproj" />
+  <Project Path="../EarnMate.Infrastructure/EarnMate.Infrastructure.csproj" />
   <Project Path="EarnMate.Api.csproj" />
 </Solution>

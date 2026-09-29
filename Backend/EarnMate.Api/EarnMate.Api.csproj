@@ -10,4 +10,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\EarnMate.Application\EarnMate.Application.csproj" />
+    <ProjectReference Include="..\EarnMate.Infrastructure\EarnMate.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>
