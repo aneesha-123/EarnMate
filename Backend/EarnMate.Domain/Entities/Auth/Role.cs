@@ -5,7 +5,7 @@ public class Role
     public int Id { get; set; }
     public string Name { get; set; }
 
-    public RoleMode Mode { get; set; }
+    public RoleModeEnum Mode { get; set; }
 
     // Navigation Property one to Many 
 

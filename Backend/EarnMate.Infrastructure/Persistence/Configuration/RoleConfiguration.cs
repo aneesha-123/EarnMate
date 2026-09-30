@@ -30,9 +30,9 @@ namespace EarnMate.Infrastructure.Persistence.Configuration
                 .IsUnique();
 
             builder.HasData(
-               new Role { Id=1,Name="Student",Mode=RoleMode.Student},
-               new Role { Id = 2, Name = "Employer", Mode = RoleMode.Employer },
-               new Role { Id = 3, Name = "Admin", Mode = RoleMode.Admin }
+               new Role { Id=1,Name="Student",Mode=RoleModeEnum.Student},
+               new Role { Id = 2, Name = "Employer", Mode = RoleModeEnum.Employer },
+               new Role { Id = 3, Name = "Admin", Mode = RoleModeEnum.Admin }
                 );
         }
     }

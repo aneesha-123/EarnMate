@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace EarnMate.Domain.Entities.Auth
 {
-    public enum RoleMode
+    public enum RoleModeEnum
     {
         Student = 1,
         Employer = 2,
