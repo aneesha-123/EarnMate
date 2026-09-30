@@ -1,14 +1,18 @@
-﻿using System;
+﻿using EarnMate.Application.Auth;
+using EarnMate.Application.Contracts;
+using EarnMate.Application.Models;
+using EarnMate.Application.Validation;
+using EarnMate.Infrastructure.Persistence;
+using EarnMate.Infrastructure.Repositories;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using EarnMate.Application.Contracts;
-using EarnMate.Infrastructure.Persistence;
-using EarnMate.Infrastructure.Repositories;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 namespace EarnMate.Infrastructure
 {
     public static class DependencyInjection
@@ -20,7 +24,8 @@ namespace EarnMate.Infrastructure
             options.UseSqlServer(configuration.GetConnectionString("EarnMate")));
 
             services.AddScoped<IUserRepository, UserRepository>();
-
+            services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
             return services;
         }
     }
