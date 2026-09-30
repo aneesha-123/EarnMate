@@ -1,6 +1,7 @@
 ﻿using EarnMate.Application.Contracts;
 using EarnMate.Application.Models;
 using EarnMate.Domain.Entities.Auth;
+using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +13,7 @@ namespace EarnMate.Application.Auth
     public class AuthService :IAuthService
     {
         private readonly IUserRepository _user;
-        //private readonly PasswordHasher<User> _hasher = new();
+        private readonly PasswordHasher<User> _hasher = new();
 
         public AuthService(IUserRepository user)
         {
@@ -29,16 +30,6 @@ namespace EarnMate.Application.Auth
         {
             var normalizedEmail = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
             var normalizedPhone = string.IsNullOrWhiteSpace(phoneE164) ? null : phoneE164.Trim();
-
-            if(normalizedEmail is null && normalizedPhone is null)
-            {
-                return new RegisterResult { Succeeded = false, Error = "Email or phone is required." };
-            }
-
-            if(roleMode == RoleModeEnum.Admin)
-            {
-                return new RegisterResult { Succeeded = false, Error = "Admin accounts cannot self-register." };
-            }
 
             if(normalizedEmail is not null && await _user.GetByEmailAsync(normalizedEmail, cancellationToken) is not null)
             {
@@ -63,13 +54,12 @@ namespace EarnMate.Application.Auth
                 RoleId = role.Id,
                 IsActive = true,
                 Locale = "en",
-                PasswordHash = password,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
 
             };
 
-            //user.PasswordHash = _hasher.HashPassword(user, password);
+            user.PasswordHash = _hasher.HashPassword(user, password);
             await _user.AddAsync(user, cancellationToken);
             await _user.SaveChangesAsync(cancellationToken);
 
