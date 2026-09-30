@@ -11,8 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Auth\" />
-    <Folder Include="Models\" />
     <Folder Include="Validation\" />
   </ItemGroup>
 

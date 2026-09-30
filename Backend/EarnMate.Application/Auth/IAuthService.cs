@@ -1,0 +1,20 @@
+﻿using EarnMate.Application.Models;
+using EarnMate.Domain.Entities.Auth;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace EarnMate.Application.Auth
+{
+    public interface IAuthService
+    {
+        Task<RegisterResult> RegisterAsync(
+            string? email,
+            string? phoneE164,
+            string password,
+            RoleModeEnum roleMode,
+            CancellationToken cancellationToken = default);
+    }
+}
