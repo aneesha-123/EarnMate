@@ -1,5 +1,6 @@
 ﻿using EarnMate.Application.Auth;
 using EarnMate.Application.Models;
+using EarnMate.Domain.Entities.Auth;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -13,10 +14,13 @@ namespace EarnMate.Api.Controllers
     {
         private readonly IAuthService _auth;
         private readonly IValidator<RegisterRequest> _validator;
-
-        public AuthController(IValidator<RegisterRequest> validator,IAuthService auth)
+        private readonly IValidator<LoginRequest> _LoginValidator;
+        public AuthController(IValidator<RegisterRequest> validator,
+            IValidator<LoginRequest> loginValidator,
+            IAuthService auth)
         {
             _validator = validator;
+            _LoginValidator = loginValidator;
             _auth = auth;
         }
 
@@ -42,6 +46,29 @@ namespace EarnMate.Api.Controllers
             }
 
             return StatusCode(StatusCodes.Status201Created, new { userId = result.UserId });
+        }
+
+        [HttpPost("login")]
+        public async Task<IActionResult> Login(LoginRequest request,CancellationToken cancellationToken=default)
+        {
+
+            var validation = await _LoginValidator.ValidateAsync(request, cancellationToken);
+            if(!validation.IsValid)
+            {
+                return BadRequest(validation.Errors.Select(error => error.ErrorMessage));
+            }
+
+            var result = await _auth.LoginAsync(
+                request.Email,
+                request.PhoneE164,
+                request.Password,
+                cancellationToken);
+
+            if(!result.Succeeded)
+            {
+                return Unauthorized(result.Error);
+            }
+            return Ok(new { userId = result.UserId });
         }
     }
 }

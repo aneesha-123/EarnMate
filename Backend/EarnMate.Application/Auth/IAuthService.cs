@@ -16,5 +16,11 @@ namespace EarnMate.Application.Auth
             string password,
             RoleModeEnum roleMode,
             CancellationToken cancellationToken = default);
+
+        Task<LoginResult> LoginAsync(
+            string? email,
+            string? phoneE164,
+            string password,
+            CancellationToken cancellationToken = default);
     }
 }

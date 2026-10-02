@@ -67,5 +67,45 @@ namespace EarnMate.Application.Auth
 
         }
 
+        public async Task<LoginResult> LoginAsync(
+            string? email,
+            string? phoneE164,
+            string password,
+            CancellationToken cancellationToken = default
+            )
+        {
+            var normalizedEmail = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+            var normalizedPhone = string.IsNullOrWhiteSpace(phoneE164) ? null : phoneE164.Trim();
+
+            User? user = null;
+
+            if(normalizedEmail is not null)
+            {
+                user = await _user.GetByEmailAsync(normalizedEmail, cancellationToken);
+            }
+            else if(normalizedPhone is not null)
+            {
+                user = await _user.GetByPhoneAsync(normalizedPhone, cancellationToken);
+            }
+
+            if(user is null || !user.IsActive)
+            {
+                return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
+            }
+
+            var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+
+            if(verification == PasswordVerificationResult.Failed )
+            {
+                return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
+            }
+
+            user.LastLoginAt = DateTime.UtcNow;
+            user.UpdatedAt = DateTime.UtcNow;
+            await _user.SaveChangesAsync(cancellationToken);
+
+            return new LoginResult { Succeeded = true,UserId= user.Id};
+        }
+
     }
 }
