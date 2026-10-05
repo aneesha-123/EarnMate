@@ -3,9 +3,27 @@ import { Link } from 'react-router-dom'
 import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
+import { useMutation } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { login,readApiError } from '../../../api/auth'
 
 export function LoginPage() {
   const [role, setRole] = useState<'student' | 'employer'>('student')
+  const [email,setEmail] = useState('')
+  const [password,setPassword] = useState('')
+  const [message,setMessage] = useState('')
+
+  const loginMutation = useMutation({
+  mutationFn: () => login(email, password),
+
+  onSuccess: (data) => {
+    setMessage(`Logged in. User id ${data.userId}`)
+  },
+
+  onError: (error) => {
+   setMessage(readApiError(error))
+  },
+})
 
   return (
     <div className="flex min-h-screen flex-col bg-surface font-sans text-slate-900">
@@ -39,17 +57,23 @@ export function LoginPage() {
             title="Welcome back"
             subtitle={role === 'student' ? 'Sign in to manage your hourly shifts' : 'Sign in to manage your shop shifts'}
             submitLabel="Sign in"
-            onSubmit={(event) => event.preventDefault()}
+            onSubmit={(event) => {
+                event.preventDefault()
+                loginMutation.mutate()
+            }}
           >
             <RoleToggle role={role} onChange={setRole} />
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               College email or phone
-              <input className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />
+              <input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Password
-              <input type="password" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              <input type="password" value={password} onChange={(event)=>setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
             </label>
+            {message && (
+              <p className="text-sm font-medium text-rose-600">{message}</p>
+            )}
             <p className="text-sm text-slate-500">
               New here? <Link to="/register" className="font-semibold text-brand-600">Create an account</Link>
             </p>

@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 export function AuthHeader() {
+  const { pathname } = useLocation()
+  const onRegister = pathname === '/register'
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 px-6 py-3.5 backdrop-blur-md lg:px-12">
       <div className="mx-auto flex max-w-7xl items-center justify-between">
@@ -15,9 +18,28 @@ export function AuthHeader() {
             Kathmandu Valley
           </span>
         </Link>
+
         <nav className="flex items-center gap-3 text-sm font-semibold">
-          <Link to="/login" className="text-slate-600 hover:text-brand-600">Sign in</Link>
-          <Link to="/register" className="rounded-full bg-brand-600 px-4 py-2 text-white">Create account</Link>
+          <Link
+            to="/login"
+            className={
+              !onRegister
+                ? 'rounded-full bg-brand-600 px-4 py-2 text-white'
+                : 'text-slate-600 hover:text-brand-600'
+            }
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/register"
+            className={
+              onRegister
+                ? 'rounded-full bg-brand-600 px-4 py-2 text-white'
+                : 'text-slate-600 hover:text-brand-600'
+            }
+          >
+            Create account
+          </Link>
         </nav>
       </div>
     </header>
