@@ -2,6 +2,7 @@
 using EarnMate.Application.Models;
 using EarnMate.Domain.Entities.Auth;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,10 +15,11 @@ namespace EarnMate.Application.Auth
     {
         private readonly IUserRepository _user;
         private readonly PasswordHasher<User> _hasher = new();
-
-        public AuthService(IUserRepository user)
+        private readonly ILogger<AuthService> _logger;
+        public AuthService(IUserRepository user,ILogger<AuthService> logger)
         {
             _user = user;
+            _logger = logger;
         }
 
         public async Task<RegisterResult> RegisterAsync(
@@ -33,17 +35,23 @@ namespace EarnMate.Application.Auth
 
             if(normalizedEmail is not null && await _user.GetByEmailAsync(normalizedEmail, cancellationToken) is not null)
             {
+                _logger.LogWarning("Registration failed. Email already registered");
+
                 return new RegisterResult { Succeeded = false, Error = "Email is already registered." };
             }
 
             if (normalizedPhone is not null && await _user.GetByPhoneAsync(normalizedPhone, cancellationToken) is not null)
             {
+                _logger.LogWarning("Registration failed. Phone already registered");
+
                 return new RegisterResult { Succeeded = false, Error = "Phone is already registered." };
             }
 
             var role = await _user.GetRolesByModeAsync(roleMode, cancellationToken);
             if(role is null)
             {
+                _logger.LogInformation("Role Missmatched");
+
                 return new RegisterResult { Succeeded = false, Error = "Role was not found." };
             }
 
@@ -62,6 +70,8 @@ namespace EarnMate.Application.Auth
             user.PasswordHash = _hasher.HashPassword(user, password);
             await _user.AddAsync(user, cancellationToken);
             await _user.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("User registered. UserId {UserId}", user.Id);
 
             return new RegisterResult { Succeeded = true, UserId = user.Id };
 
@@ -90,19 +100,28 @@ namespace EarnMate.Application.Auth
 
             if(user is null || !user.IsActive)
             {
+                _logger.LogWarning("Login failed,Invalid email, phone, or password.");
+
                 return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
+
             }
 
             var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
 
-            if(verification == PasswordVerificationResult.Failed )
+
+            if (verification == PasswordVerificationResult.Failed )
             {
+                _logger.LogWarning("Login failed,Password Missmatch");
+
                 return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
+
             }
 
             user.LastLoginAt = DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
             await _user.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Login succeeded. UserId {UserId}", user.Id);
 
             return new LoginResult { Succeeded = true,UserId= user.Id};
         }

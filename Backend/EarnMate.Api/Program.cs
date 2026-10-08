@@ -1,5 +1,6 @@
 
 using EarnMate.Infrastructure;
+using Serilog;
 namespace EarnMate.Api
 {
     public class Program
@@ -8,39 +9,64 @@ namespace EarnMate.Api
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
+            Log.Logger = new LoggerConfiguration()
+                .ReadFrom.Configuration(builder.Configuration)
+                .WriteTo.Console()
+                .WriteTo.File(
+                    "logs/earnmate-.log",
+                    rollingInterval: RollingInterval.Day)
+                .CreateLogger();
 
-            builder.Services.AddControllers();
-            builder.Services.AddCors(options =>
+            try
             {
-                options.AddPolicy("Frontend", policy =>
-                    policy.WithOrigins("http://localhost:5173")
-                        .AllowAnyHeader()
-                        .AllowAnyMethod());
-            });
-            builder.Services.AddInfrastructure(builder.Configuration);
 
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+                builder.Host.UseSerilog();
+                // Add services to the container.
 
-            var app = builder.Build();
+                builder.Services.AddControllers();
+                builder.Services.AddCors(options =>
+                {
+                    options.AddPolicy("Frontend", policy =>
+                        policy.WithOrigins("http://localhost:5173")
+                            .AllowAnyHeader()
+                            .AllowAnyMethod());
+                });
+                builder.Services.AddInfrastructure(builder.Configuration);
 
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
+                // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+                builder.Services.AddEndpointsApiExplorer();
+                builder.Services.AddSwaggerGen();
+
+                var app = builder.Build();
+
+                app.UseSerilogRequestLogging();
+
+                // Configure the HTTP request pipeline.
+                if (app.Environment.IsDevelopment())
+                {
+                    app.UseSwagger();
+                    app.UseSwaggerUI();
+                }
+
+                //app.UseHttpsRedirection();
+                app.UseCors("Frontend");
+                app.UseAuthorization();
+
+
+                app.MapControllers();
+
+                app.Run();
             }
-
-            //app.UseHttpsRedirection();
-            app.UseCors("Frontend");
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
+            catch(Exception ex)
+            {
+                Log.Fatal(ex, "Earnmate Api failed to start");
+                throw;
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
+            
         }
     }
 }
