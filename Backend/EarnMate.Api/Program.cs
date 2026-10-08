@@ -1,4 +1,5 @@
 
+using EarnMate.Application.Mapping;
 using EarnMate.Infrastructure;
 using Serilog;
 namespace EarnMate.Api
@@ -24,6 +25,8 @@ namespace EarnMate.Api
                 // Add services to the container.
 
                 builder.Services.AddControllers();
+                builder.Services.AddAutoMapper(typeof(AuthProfile).Assembly);
+
                 builder.Services.AddCors(options =>
                 {
                     options.AddPolicy("Frontend", policy =>

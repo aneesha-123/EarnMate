@@ -1,4 +1,5 @@
-﻿using EarnMate.Application.Auth;
+﻿using AutoMapper;
+using EarnMate.Application.Auth;
 using EarnMate.Application.Models;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -12,15 +13,18 @@ public class AuthController : ControllerBase
     private readonly IAuthService _auth;
     private readonly IValidator<RegisterRequest> _validator;
     private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IMapper _mapper;
 
     public AuthController(
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
-        IAuthService auth)
+        IAuthService auth
+        , IMapper mapper)
     {
         _validator = validator;
         _loginValidator = loginValidator;
         _auth = auth;
+        _mapper = mapper;
     }
 
     [HttpPost("register")]
@@ -49,7 +53,7 @@ public class AuthController : ControllerBase
         return StatusCode(
             StatusCodes.Status201Created,
             ApiResponse<AuthResponseData>.Ok(
-                new AuthResponseData { UserId = result.UserId },
+                _mapper.Map<AuthResponseData>(result),
                 "Registered successfully"));
     }
 
@@ -76,7 +80,7 @@ public class AuthController : ControllerBase
         }
 
         return Ok(ApiResponse<AuthResponseData>.Ok(
-            new AuthResponseData { UserId = result.UserId },
+            _mapper.Map<AuthResponseData>(result),
             "Login successful"));
     }
 }

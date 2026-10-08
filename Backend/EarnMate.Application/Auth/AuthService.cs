@@ -1,4 +1,5 @@
-﻿using EarnMate.Application.Contracts;
+﻿using AutoMapper;
+using EarnMate.Application.Contracts;
 using EarnMate.Application.Models;
 using EarnMate.Domain.Entities.Auth;
 using Microsoft.AspNetCore.Identity;
@@ -16,10 +17,12 @@ namespace EarnMate.Application.Auth
         private readonly IUserRepository _user;
         private readonly PasswordHasher<User> _hasher = new();
         private readonly ILogger<AuthService> _logger;
-        public AuthService(IUserRepository user,ILogger<AuthService> logger)
+        private readonly IMapper _mapper;
+        public AuthService(IUserRepository user,ILogger<AuthService> logger,IMapper mapper)
         {
             _user = user;
             _logger = logger;
+            _mapper = mapper;
         }
 
         public async Task<RegisterResult> RegisterAsync(
@@ -55,18 +58,25 @@ namespace EarnMate.Application.Auth
                 return new RegisterResult { Succeeded = false, Error = "Role was not found." };
             }
 
-            var user = new User
+            var user = _mapper.Map<User>(new RegisterRequest
             {
                 Email = normalizedEmail,
-                PhoneE164 = normalizedPhone,
-                RoleId = role.Id,
-                IsActive = true,
-                Locale = "en",
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                PhoneE164 = normalizedPhone
+            });
 
-            };
+            //    new User
+            //{
+            //    Email = normalizedEmail,
+            //    PhoneE164 = normalizedPhone,
+            //    RoleId = role.Id,
+            //    IsActive = true,
+            //    Locale = "en",
+            //    CreatedAt = DateTime.UtcNow,
+            //    UpdatedAt = DateTime.UtcNow
 
+            //};
+
+            user.RoleId = role.Id;
             user.PasswordHash = _hasher.HashPassword(user, password);
             await _user.AddAsync(user, cancellationToken);
             await _user.SaveChangesAsync(cancellationToken);
