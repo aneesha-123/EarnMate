@@ -5,3 +5,7 @@ obj/
 *.suo
 logs/
 *.log
+.env
+.env.local
+.env.development
+.env.production
