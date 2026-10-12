@@ -6,6 +6,7 @@ import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { register,readApiError } from '../../../services/authService'
+import { validateRegister, type FieldError } from '../validation'
   type Role = 'student' | 'employer'
 
 export function RegisterPage() {
@@ -15,6 +16,7 @@ export function RegisterPage() {
     const [phone, setPhone] = useState('')
     const [password, setPassword] = useState('')
     const [message, setMessage] = useState('')
+    const[errors,setErrors] = useState<FieldError>({})
     const roleMode = role === 'student' ? 1 : 2
 
     const registerMutation = useMutation({
@@ -133,6 +135,11 @@ export function RegisterPage() {
             onSubmit={(event) =>  {
                     event.preventDefault()
                     setMessage('')
+
+                    const nextErrors = validateRegister(email,phone,password)
+                    setErrors(nextErrors)
+                    if(Object.keys(nextErrors).length > 0) return
+
                     registerMutation.mutate()
                 }}
           >
@@ -147,17 +154,20 @@ export function RegisterPage() {
               <input type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                  {errors.email && <p className="text-sm font-medium text-rose-600">{errors.email}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Mobile
               <input value={phone}
                 onChange={(event) => setPhone(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="98XXXXXXXX" />
+                  {errors.phone && <p className="text-sm font-medium text-rose-600">{errors.phone}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Password
               <input type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                  {errors.password && <p className="text-sm font-medium text-rose-600">{errors.password}</p>}
             </label>
             {message && (
               <p className="text-sm font-medium text-rose-600">{message}</p>

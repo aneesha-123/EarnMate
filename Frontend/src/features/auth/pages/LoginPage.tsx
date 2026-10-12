@@ -4,14 +4,15 @@ import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
 import { login,readApiError } from '../../../services/authService'
+import { validateLogin, type FieldError } from '../validation'
 
 export function LoginPage() {
   const [role, setRole] = useState<'student' | 'employer'>('student')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
   const [message,setMessage] = useState('')
+  const [errors, setErrors] = useState<FieldError>({}) 
 
   const loginMutation = useMutation({
   mutationFn: () => login(email, password),
@@ -59,6 +60,12 @@ export function LoginPage() {
             submitLabel="Sign in"
             onSubmit={(event) => {
                 event.preventDefault()
+
+                const nextErrors = validateLogin(email,password)
+                                    setErrors(nextErrors)
+                                    if(Object.keys(nextErrors).length > 0) return
+                
+
                 loginMutation.mutate()
             }}
           >
@@ -66,10 +73,12 @@ export function LoginPage() {
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               College email or phone
               <input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />
+              {errors.email && <p className="text-sm font-medium text-rose-600">{errors.email}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Password
               <input type="password" value={password} onChange={(event)=>setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              {errors.password && <p className="text-sm font-medium text-rose-600">{errors.password}</p>}
             </label>
             {message && (
               <p className="text-sm font-medium text-rose-600">{message}</p>
