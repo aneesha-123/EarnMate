@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from './client'
-
+import { apiRoutes } from './routs'
 export type RoleMode = 1 | 2
 
 export type ApiResponse<T> = {
@@ -15,14 +15,8 @@ export type AuthResponseData = {
 }
 
 export async function login(email: string, password: string) {
-  const response = await apiClient.post<ApiResponse<AuthResponseData>>(
-    '/api/v1/auth/login',
-    {
-      email,
-      password,
-    },
-  )
-
+  const response = await apiClient.post(apiRoutes.auth.login, { email, password })
+  
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || 'Login failed')
   }
@@ -36,15 +30,8 @@ export async function register(
   password: string,
   roleMode: RoleMode,
 ) {
-  const response = await apiClient.post<ApiResponse<AuthResponseData>>(
-    '/api/v1/auth/register',
-    {
-      email,
-      phoneE164,
-      password,
-      roleMode,
-    },
-  )
+  const response = await apiClient.post(apiRoutes.auth.register, { email, phoneE164, password, roleMode })
+
 
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || 'Registration failed')
