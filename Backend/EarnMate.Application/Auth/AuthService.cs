@@ -1,6 +1,6 @@
 ﻿using AutoMapper;
 using EarnMate.Application.Contracts;
-using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;

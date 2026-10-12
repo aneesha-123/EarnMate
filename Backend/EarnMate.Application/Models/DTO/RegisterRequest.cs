@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace EarnMate.Application.Models
+namespace EarnMate.Application.Models.DTO
 {
     public class RegisterRequest
     {

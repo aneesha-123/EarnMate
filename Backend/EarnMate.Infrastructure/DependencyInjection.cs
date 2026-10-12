@@ -1,6 +1,6 @@
 ﻿using EarnMate.Application.Auth;
 using EarnMate.Application.Contracts;
-using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Validation;
 using EarnMate.Infrastructure.Persistence;
 using EarnMate.Infrastructure.Repositories;

@@ -1,4 +1,4 @@
-﻿using EarnMate.Application.Models;
+﻿using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
 using FluentValidation;
 using System;

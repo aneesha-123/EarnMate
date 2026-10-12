@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
 
 namespace EarnMate.Application.Mapping;

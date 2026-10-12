@@ -1,4 +1,4 @@
-﻿using EarnMate.Application.Models;
+﻿using EarnMate.Application.Models.DTO;
 using FluentValidation;
 using System;
 using System.Collections.Generic;

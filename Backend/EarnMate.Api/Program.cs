@@ -1,4 +1,5 @@
 
+using EarnMate.Api.Error;
 using EarnMate.Application.Mapping;
 using EarnMate.Infrastructure;
 using Serilog;
@@ -40,8 +41,12 @@ namespace EarnMate.Api
                 builder.Services.AddEndpointsApiExplorer();
                 builder.Services.AddSwaggerGen();
 
+                builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+                builder.Services.AddProblemDetails();
+
                 var app = builder.Build();
 
+                app.UseExceptionHandler();
                 app.UseSerilogRequestLogging();
 
                 // Configure the HTTP request pipeline.

@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using EarnMate.Application.Auth;
 using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,6 +31,7 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
+        //throw new Exception("test failure");
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
