@@ -5,7 +5,7 @@ import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { login,readApiError } from '../../../api/auth'
+import { login,readApiError } from '../../../services/authService'
 
 export function LoginPage() {
   const [role, setRole] = useState<'student' | 'employer'>('student')

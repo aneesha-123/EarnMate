@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
-import { apiClient } from './client'
-import { apiRoutes } from './routs'
+import { apiClient } from '../api/client'
+import { apiRoutes } from '../api/routs'
 export type RoleMode = 1 | 2
 
 export type ApiResponse<T> = {

@@ -5,7 +5,7 @@ import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { register,readApiError } from '../../../api/auth'
+import { register,readApiError } from '../../../services/authService'
   type Role = 'student' | 'employer'
 
 export function RegisterPage() {
