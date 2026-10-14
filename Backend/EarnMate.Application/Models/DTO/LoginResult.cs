@@ -13,5 +13,6 @@ namespace EarnMate.Application.Models.DTO
         public string? Error { get; set; }
 
         public int UserId { get; set; }
+        public string Role { get; set; } = string.Empty;
     }
 }

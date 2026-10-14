@@ -18,6 +18,7 @@ export function LoginPage() {
   mutationFn: () => login(email, password),
 
   onSuccess: (data) => {
+    if(data.token) localStorage.setItem('earnmate_token',data.token)
     setMessage(`Logged in. User id ${data.userId}`)
   },
 

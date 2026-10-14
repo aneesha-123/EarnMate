@@ -19,12 +19,14 @@ namespace EarnMate.Infrastructure.Repositories
 
         public Task<User?> GetByEmailAsync (string email,CancellationToken cancellationToken=default)
         {
-            return Set.FirstOrDefaultAsync(user => user.Email == email, cancellationToken);
+            return Set.Include(user => user.Role)
+                .FirstOrDefaultAsync(user => user.Email == email, cancellationToken);
         }
 
         public Task<User?> GetByPhoneAsync(string phoneE164, CancellationToken cancellationToken=default)
         {
-            return Set.FirstOrDefaultAsync(user => user.PhoneE164 == phoneE164, cancellationToken);
+            return Set.Include(user => user.Role)
+                .FirstOrDefaultAsync(user => user.PhoneE164 == phoneE164, cancellationToken);
         }
 
         public Task<Role?> GetRolesByModeAsync(RoleModeEnum mode,CancellationToken cancellationToken=default)

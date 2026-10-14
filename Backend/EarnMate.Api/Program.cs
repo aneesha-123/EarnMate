@@ -1,8 +1,12 @@
 
 using EarnMate.Api.Error;
+using EarnMate.Application.Auth;
 using EarnMate.Application.Mapping;
 using EarnMate.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Serilog;
+using System.Text;
 namespace EarnMate.Api
 {
     public class Program
@@ -26,6 +30,21 @@ namespace EarnMate.Api
                 // Add services to the container.
 
                 builder.Services.AddControllers();
+                builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                    .AddJwtBearer(options =>
+                    {
+                        options.TokenValidationParameters = new TokenValidationParameters
+                        {
+                            ValidateIssuer = true,
+                            ValidateAudience = true,
+                            ValidateLifetime = true,
+                            ValidateIssuerSigningKey = true,
+                            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+                            ValidAudience = builder.Configuration["Jwt:Audience"],
+                            IssuerSigningKey = new SymmetricSecurityKey(
+                                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+                        };
+                    });
                 builder.Services.AddAutoMapper(typeof(AuthProfile).Assembly);
 
                 builder.Services.AddCors(options =>
@@ -36,6 +55,7 @@ namespace EarnMate.Api
                             .AllowAnyMethod());
                 });
                 builder.Services.AddInfrastructure(builder.Configuration);
+                builder.Services.AddSingleton<JwtTokenGenerator>();
 
                 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
                 builder.Services.AddEndpointsApiExplorer();
@@ -58,6 +78,7 @@ namespace EarnMate.Api
 
                 //app.UseHttpsRedirection();
                 app.UseCors("Frontend");
+                app.UseAuthentication();
                 app.UseAuthorization();
 
 

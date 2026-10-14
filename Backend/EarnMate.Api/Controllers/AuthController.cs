@@ -16,16 +16,20 @@ public class AuthController : ControllerBase
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IMapper _mapper;
 
+    private readonly JwtTokenGenerator _tokens;
+
     public AuthController(
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
         IAuthService auth
-        , IMapper mapper)
+        , IMapper mapper
+        , JwtTokenGenerator tokens)
     {
         _validator = validator;
         _loginValidator = loginValidator;
         _auth = auth;
         _mapper = mapper;
+        _tokens = tokens;
     }
 
     [HttpPost("register")]
@@ -80,9 +84,10 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(ApiResponse<AuthResponseData>.Fail(result.Error ?? "Login failed"));
         }
+        var data = _mapper.Map<AuthResponseData>(result);
+        data.Token = _tokens.Create(result.UserId, result.Role);
+        return Ok(ApiResponse<AuthResponseData>.Ok(data, "Login successful"));
 
-        return Ok(ApiResponse<AuthResponseData>.Ok(
-            _mapper.Map<AuthResponseData>(result),
-            "Login successful"));
+        
     }
 }

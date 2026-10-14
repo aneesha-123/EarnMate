@@ -12,6 +12,7 @@ export type ApiResponse<T> = {
 
 export type AuthResponseData = {
   userId: number
+  token?: string
 }
 
 export async function login(email: string, password: string) {

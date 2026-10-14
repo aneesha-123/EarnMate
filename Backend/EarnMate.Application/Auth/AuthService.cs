@@ -133,7 +133,7 @@ namespace EarnMate.Application.Auth
 
             _logger.LogInformation("Login succeeded. UserId {UserId}", user.Id);
 
-            return new LoginResult { Succeeded = true,UserId= user.Id};
+            return new LoginResult { Succeeded = true,UserId= user.Id,Role = user.Role.Mode.ToString()};
         }
 
     }
