@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using EarnMate.Domain.Entities.Auth;
+using EarnMate.Domain.Entities.Student;
 using Microsoft.EntityFrameworkCore;
 
 namespace EarnMate.Infrastructure.Persistence
@@ -17,6 +18,10 @@ namespace EarnMate.Infrastructure.Persistence
 
         public DbSet<User> Users => Set<User>();
         public DbSet<Role> Roles => Set<Role>();
+        public DbSet<StudentProfile> studentProfiles => Set<StudentProfile>();
+        public DbSet<Colleges> Colleges => Set<Colleges>();
+        public DbSet<Courses> Courses => Set<Courses>();
+        public DbSet<Semesters> Semesters => Set<Semesters>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

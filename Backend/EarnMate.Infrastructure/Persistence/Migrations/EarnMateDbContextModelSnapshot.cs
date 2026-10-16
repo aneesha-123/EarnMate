@@ -129,6 +129,206 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("EarnMate.Domain.Entities.Student.Colleges", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Colleges", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Tribhuvan University"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Kathmandu University"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Pulchowk Campus"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Kathmandu Engineering College"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "St. Xavier's College"
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Student.Courses", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Courses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "B.E. Computer Engineering"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "B.E. Civil Engineering"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "BCA"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "BBA"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "BSc CSIT"
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Student.Semesters", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.ToTable("Semesters", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "1st Semester",
+                            Number = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "2nd Semester",
+                            Number = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "3rd Semester",
+                            Number = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "4th Semester",
+                            Number = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "5th Semester",
+                            Number = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "6th Semester",
+                            Number = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "7th Semester",
+                            Number = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "8th Semester",
+                            Number = 8
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Student.StudentProfile", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CollegeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("SemesterId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("CollegeId");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("SemesterId");
+
+                    b.ToTable("StudentProfile", (string)null);
+                });
+
             modelBuilder.Entity("EarnMate.Domain.Entities.Auth.User", b =>
                 {
                     b.HasOne("EarnMate.Domain.Entities.Auth.Role", "Role")
@@ -138,6 +338,33 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Student.StudentProfile", b =>
+                {
+                    b.HasOne("EarnMate.Domain.Entities.Student.Colleges", null)
+                        .WithMany()
+                        .HasForeignKey("CollegeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Student.Courses", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Student.Semesters", null)
+                        .WithMany()
+                        .HasForeignKey("SemesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Auth.User", null)
+                        .WithOne()
+                        .HasForeignKey("EarnMate.Domain.Entities.Student.StudentProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EarnMate.Domain.Entities.Auth.Role", b =>

@@ -58,7 +58,8 @@ export function LoginPage() {
           <AuthFormCard
             title="Welcome back"
             subtitle={role === 'student' ? 'Sign in to manage your hourly shifts' : 'Sign in to manage your shop shifts'}
-            submitLabel="Sign in"
+            submitLabel={loginMutation.isPending ? 'Signing in...' : 'Sign in'}
+            pending={loginMutation.isPending}
             onSubmit={(event) => {
                 event.preventDefault()
 

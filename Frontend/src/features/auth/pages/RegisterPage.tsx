@@ -131,7 +131,8 @@ export function RegisterPage() {
           <AuthFormCard
             title={role === 'student' ? 'Create scholar profile' : 'Register your business'}
             subtitle="The account is created first. College and shop details come later."
-            submitLabel="Create account"
+            submitLabel={registerMutation.isPending ? 'Creating Account...':'Register Student Profile ->'}
+            pending ={registerMutation.isPending}
             onSubmit={(event) =>  {
                     event.preventDefault()
                     setMessage('')
