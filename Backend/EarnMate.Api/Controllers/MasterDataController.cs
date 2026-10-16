@@ -1,0 +1,44 @@
+﻿using EarnMate.Application.Contracts;
+using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
+using Microsoft.AspNetCore.Mvc;
+using System.Runtime.Intrinsics;
+
+namespace EarnMate.Api.Controllers
+{
+    [ApiController]
+    [Route("api/v1")]
+    public class MasterDataController : ControllerBase
+    {
+        private readonly IMasterDataRepository _masterData;
+        public MasterDataController(IMasterDataRepository masterData)
+        {
+            _masterData = masterData;
+        }
+
+        [HttpGet("colleges")]
+        public async Task<IActionResult> GetColleges(CancellationToken cancellationToken=default)
+        {
+            var colleges = await _masterData.GetCollegesAsync(cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(colleges));
+        }
+
+        [HttpGet("courses")]
+        public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
+        {
+            var courses = await _masterData.GetCoursesAsync(cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(courses));
+        }
+
+        [HttpGet("semesters")]
+        public async Task<IActionResult> GetSemesters(CancellationToken cancellationToken)
+        {
+            var semesters = await _masterData.GetSemestersAsync(cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(semesters));
+        }
+    }
+
+
+
+}
+
