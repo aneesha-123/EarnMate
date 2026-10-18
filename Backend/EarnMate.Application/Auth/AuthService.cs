@@ -2,6 +2,7 @@
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
+using EarnMate.Domain.Entities.Student;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using System;
@@ -15,17 +16,24 @@ namespace EarnMate.Application.Auth
     public class AuthService :IAuthService
     {
         private readonly IUserRepository _user;
+        private readonly IStudentProfileRepository _profiles;
         private readonly PasswordHasher<User> _hasher = new();
         private readonly ILogger<AuthService> _logger;
         private readonly IMapper _mapper;
-        public AuthService(IUserRepository user,ILogger<AuthService> logger,IMapper mapper)
+
+        public AuthService(IUserRepository user, IStudentProfileRepository studentProfile,ILogger<AuthService> logger,IMapper mapper)
         {
             _user = user;
             _logger = logger;
             _mapper = mapper;
+            _profiles = studentProfile;
         }
 
         public async Task<RegisterResult> RegisterAsync(
+            string? fullName,
+            int?collegeId,
+            int?courseId,
+            int?semesterId,
             string? email,
             string? phoneE164,
             string password,
@@ -58,6 +66,18 @@ namespace EarnMate.Application.Auth
                 return new RegisterResult { Succeeded = false, Error = "Role was not found." };
             }
 
+            if(roleMode == RoleModeEnum.Student)
+            {
+                if (string.IsNullOrWhiteSpace(fullName)
+               || !await _profiles.CollegeExistAsync(collegeId ?? 0, cancellationToken)
+               || !await _profiles.CourseExistAsync(courseId ?? 0, cancellationToken)
+               || !await _profiles.SemesterExistsAsync(semesterId ?? 0, cancellationToken))
+                        {
+                    _logger.LogWarning("Registration failed. Invalid student details.");
+                    return new RegisterResult { Succeeded = false, Error = "Student details are incomplete or not found." };
+                }
+            }
+
             var user = _mapper.Map<User>(new RegisterRequest
             {
                 Email = normalizedEmail,
@@ -80,6 +100,21 @@ namespace EarnMate.Application.Auth
             user.PasswordHash = _hasher.HashPassword(user, password);
             await _user.AddAsync(user, cancellationToken);
             await _user.SaveChangesAsync(cancellationToken);
+
+            if (roleMode == RoleModeEnum.Student)
+            {
+                var profile = _mapper.Map<StudentProfile>(new RegisterRequest
+                {
+                    FullName = fullName!,
+                    CollegeId = collegeId!.Value,
+                    CourseId = courseId!.Value,
+                    SemesterId = semesterId!.Value
+                });
+                profile.UserId = user.Id;
+                await _profiles.AddAsync(profile, cancellationToken);
+                await _profiles.SaveChangesAsync(cancellationToken);
+            }
+
 
             _logger.LogInformation("User registered. UserId {UserId}", user.Id);
 

@@ -15,6 +15,34 @@ export type AuthResponseData = {
   token?: string
 }
 
+export type LookupItem ={
+  id:number
+  name:string
+  number?:number | null
+}
+
+//master end points
+
+async function getLookup(url:string) {
+  const response = await apiClient.get<ApiResponse<LookupItem[]>>(url)
+  return response.data.data ?? []
+  
+}
+
+export function getColleges()
+{
+  return getLookup(apiRoutes.colleges)
+}
+
+export function getCourses(){
+  return getLookup(apiRoutes.courses)
+}
+
+export function getSemesters()
+{
+  return getLookup(apiRoutes.semesters)
+}
+
 export async function login(email: string, password: string) {
   const response = await apiClient.post(apiRoutes.auth.login, { email, password })
   
@@ -26,12 +54,16 @@ export async function login(email: string, password: string) {
 }
 
 export async function register(
+  fullName:string,
+  collegeId:number,
+  courseId:number,
+  semesterId:number,
   email: string,
   phoneE164: string | null,
   password: string,
   roleMode: RoleMode,
 ) {
-  const response = await apiClient.post(apiRoutes.auth.register, { email, phoneE164, password, roleMode })
+  const response = await apiClient.post(apiRoutes.auth.register, { fullName,collegeId,courseId,semesterId,email, phoneE164, password, roleMode })
 
 
   if (!response.data.success || !response.data.data) {

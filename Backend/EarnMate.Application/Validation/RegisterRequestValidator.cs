@@ -30,6 +30,14 @@ namespace EarnMate.Application.Validation
                 .IsInEnum()
                 .Must(mode => mode != RoleModeEnum.Admin)
                 .WithMessage("Admin accounts cannot self-register.");
+            When(request => request.RoleMode == RoleModeEnum.Student, () =>
+            {
+                RuleFor(request => request.FullName).NotEmpty().MaximumLength(150);
+                RuleFor(request => request.CollegeId).GreaterThan(0);
+                RuleFor(request => request.CourseId).GreaterThan(0);
+                RuleFor(request => request.SemesterId).GreaterThan(0);
+
+            });
 
 
         }

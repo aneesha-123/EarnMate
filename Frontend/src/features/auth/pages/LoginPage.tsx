@@ -74,12 +74,12 @@ export function LoginPage() {
             <RoleToggle role={role} onChange={setRole} />
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               College email or phone
-              <input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />
+              <input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />
               {errors.email && <p className="text-sm font-medium text-rose-600">{errors.email}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Password
-              <input type="password" value={password} onChange={(event)=>setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              <input type="password" value={password} onChange={(event)=>setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" />
               {errors.password && <p className="text-sm font-medium text-rose-600">{errors.password}</p>}
             </label>
             {message && (

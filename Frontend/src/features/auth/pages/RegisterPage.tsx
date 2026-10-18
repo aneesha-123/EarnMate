@@ -3,15 +3,14 @@ import { Link } from 'react-router-dom'
 import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
-import { useMutation } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
-import { register,readApiError } from '../../../services/authService'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { register, readApiError, getColleges, getCourses, getSemesters } from '../../../services/authService'
 import { validateRegister, type FieldError } from '../validation'
   type Role = 'student' | 'employer'
 
 export function RegisterPage() {
-   const [role, setRole] = useState<'student' | 'employer'>('student')
-   const [fullName, setFullName] = useState('')
+    const [role, setRole] = useState<'student' | 'employer'>('student')
+    const [fullName, setFullName] = useState('')
     const [email, setEmail] = useState('')
     const [phone, setPhone] = useState('')
     const [password, setPassword] = useState('')
@@ -19,9 +18,23 @@ export function RegisterPage() {
     const[errors,setErrors] = useState<FieldError>({})
     const roleMode = role === 'student' ? 1 : 2
 
+    //master datas
+    const [collegeId, setCollegeId] = useState(0)
+    const [courseId,setCourseId]  = useState(0)
+    const [semesterId,setSemesterId] = useState(0)
+
+    const collegesQuery = useQuery({queryKey: ['colleges'], queryFn: getColleges, enabled: role === 'student'})
+    const coursesQuery = useQuery({ queryKey: ['courses'], queryFn: getCourses, enabled: role === 'student'})
+    const semesterQuery = useQuery({ queryKey: ['semester'], queryFn:getSemesters,enabled: role === 'student'})
+    
+
     const registerMutation = useMutation({
     mutationFn: () =>
         register(
+        fullName,
+        collegeId,
+        courseId,
+        semesterId,
         email,
         phone || null,
         password,
@@ -130,14 +143,14 @@ export function RegisterPage() {
         <div className="lg:col-span-5">
           <AuthFormCard
             title={role === 'student' ? 'Create scholar profile' : 'Register your business'}
-            subtitle="The account is created first. College and shop details come later."
+            subtitle={role === 'student' ? 'Create your scholar profile' : 'Register your business'}
             submitLabel={registerMutation.isPending ? 'Creating Account...':'Register Student Profile ->'}
             pending ={registerMutation.isPending}
             onSubmit={(event) =>  {
                     event.preventDefault()
                     setMessage('')
 
-                    const nextErrors = validateRegister(email,phone,password)
+                    const nextErrors = validateRegister(email, phone, password, role, fullName, collegeId, courseId, semesterId)
                     setErrors(nextErrors)
                     if(Object.keys(nextErrors).length > 0) return
 
@@ -148,26 +161,76 @@ export function RegisterPage() {
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Full name
               <input value={fullName}
-                 onChange={(event) => setFullName(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="Aarav Sharma" />
+                 onChange={(event) => setFullName(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" placeholder="Aarav Sharma" />
+              {errors.fullName && <p className="text-sm font-medium text-rose-600">{errors.fullName}</p>}
             </label>
+            {role === 'student' && (
+              <>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  College
+                  <select
+                    value={collegeId}
+                    onChange={(event) => setCollegeId(Number(event.target.value))}
+                    disabled={collegesQuery.isPending}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans font-normal ${collegeId ? 'text-sm text-slate-900' : 'text-xs text-slate-400'}`}
+                  >
+                    <option value={0}>{collegesQuery.isPending ? 'Loading colleges...' : 'Select a college'}</option>
+                    {collegesQuery.data?.map((college) => (
+                      <option key={college.id} value={college.id}>{college.name}</option>
+                    ))}
+                  </select>
+                  {errors.college && <p className="text-sm font-medium text-rose-600">{errors.college}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Course
+                  <select
+                    value={courseId}
+                    onChange={(event) => setCourseId(Number(event.target.value))}
+                    disabled={coursesQuery.isPending}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans font-normal ${courseId ? 'text-sm text-slate-900' : 'text-xs text-slate-400'}`}
+                  >
+                    <option value={0}>{coursesQuery.isPending ? 'Loading courses...' : 'Select a course'}</option>
+                    {coursesQuery.data?.map((course) => (
+                      <option key={course.id} value={course.id}>{course.name}</option>
+                    ))}
+                  </select>
+                  {errors.course && <p className="text-sm font-medium text-rose-600">{errors.course}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Semester
+                  <select
+                    value={semesterId}
+                    onChange={(event) => setSemesterId(Number(event.target.value))}
+                    disabled={semesterQuery.isPending}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans font-normal ${semesterId ? 'text-sm text-slate-900' : 'text-xs text-slate-400'}`}
+                  >
+                    <option value={0}>{semesterQuery.isPending ? 'Loading semesters...' : 'Select a semester'}</option>
+                    {semesterQuery.data?.map((semester) => (
+                      <option key={semester.id} value={semester.id}>{semester.name}</option>
+                    ))}
+                  </select>
+                  {errors.semester && <p className="text-sm font-medium text-rose-600">{errors.semester}</p>}
+                </label>
+              </>
+            )}
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Email
               <input type="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                onChange={(event) => setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" />
                   {errors.email && <p className="text-sm font-medium text-rose-600">{errors.email}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Mobile
               <input value={phone}
-                onChange={(event) => setPhone(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" placeholder="98XXXXXXXX" />
+                onChange={(event) => setPhone(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" placeholder="98XXXXXXXX" />
                   {errors.phone && <p className="text-sm font-medium text-rose-600">{errors.phone}</p>}
             </label>
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Password
               <input type="password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" />
                   {errors.password && <p className="text-sm font-medium text-rose-600">{errors.password}</p>}
             </label>
             {message && (

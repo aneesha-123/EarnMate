@@ -45,6 +45,10 @@ public class AuthController : ControllerBase
         }
 
         var result = await _auth.RegisterAsync(
+            request.FullName,
+            request.CollegeId,
+            request.CourseId,
+            request.SemesterId,
             request.Email,
             request.PhoneE164,
             request.Password,

@@ -11,6 +11,10 @@ namespace EarnMate.Application.Auth
     public interface IAuthService
     {
         Task<RegisterResult> RegisterAsync(
+            string?fullName,
+            int?collegeId,
+            int?courseId,
+            int?semesterId,
             string? email,
             string? phoneE164,
             string password,
