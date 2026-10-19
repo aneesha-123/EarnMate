@@ -6,4 +6,7 @@ export const apiRoutes = {
     colleges:'/api/v1/colleges',
     courses:'/api/v1/courses',
     semesters:'/api/v1/semesters',
+    students:{
+        me:'/api/v1/students/me'
+    }
 } as const

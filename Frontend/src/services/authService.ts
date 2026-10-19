@@ -13,6 +13,7 @@ export type ApiResponse<T> = {
 export type AuthResponseData = {
   userId: number
   token?: string
+  role?: string
 }
 
 export type LookupItem ={
@@ -43,8 +44,9 @@ export function getSemesters()
   return getLookup(apiRoutes.semesters)
 }
 
-export async function login(email: string, password: string) {
-  const response = await apiClient.post(apiRoutes.auth.login, { email, password })
+export async function login(email: string, password: string): Promise<AuthResponseData>
+ {
+  const response = await apiClient.post<ApiResponse<AuthResponseData>>(apiRoutes.auth.login, { email, password })
   
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || 'Login failed')
@@ -62,8 +64,9 @@ export async function register(
   phoneE164: string | null,
   password: string,
   roleMode: RoleMode,
-) {
-  const response = await apiClient.post(apiRoutes.auth.register, { fullName,collegeId,courseId,semesterId,email, phoneE164, password, roleMode })
+): Promise<AuthResponseData>
+ {
+  const response = await apiClient.post<ApiResponse<AuthResponseData>>(apiRoutes.auth.register, { fullName,collegeId,courseId,semesterId,email, phoneE164, password, roleMode })
 
 
   if (!response.data.success || !response.data.data) {

@@ -4,4 +4,5 @@ public class AuthResponseData
 {
     public int UserId { get; init; }
     public string ? Token { get; set; }
+    public string Role { get; init; } = string.Empty;
 }

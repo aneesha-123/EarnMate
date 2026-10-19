@@ -6,6 +6,7 @@ import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
 import { login,readApiError } from '../../../services/authService'
 import { validateLogin, type FieldError } from '../validation'
+import { useNavigate } from 'react-router-dom'
 
 export function LoginPage() {
   const [role, setRole] = useState<'student' | 'employer'>('student')
@@ -13,12 +14,20 @@ export function LoginPage() {
   const [password,setPassword] = useState('')
   const [message,setMessage] = useState('')
   const [errors, setErrors] = useState<FieldError>({}) 
+  const navigate = useNavigate()
 
   const loginMutation = useMutation({
   mutationFn: () => login(email, password),
 
   onSuccess: (data) => {
+
     if(data.token) localStorage.setItem('earnmate_token',data.token)
+
+    if(data.role === 'Student'){
+        navigate('/home')
+        return
+    }
+    
     setMessage(`Logged in. User id ${data.userId}`)
   },
 

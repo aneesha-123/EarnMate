@@ -1,4 +1,6 @@
-﻿using EarnMate.Application.Contracts;
+﻿using AutoMapper;
+using EarnMate.Application.Contracts;
+using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Student;
 using EarnMate.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,28 @@ namespace EarnMate.Infrastructure.Repositories
         public Task<bool> SemesterExistsAsync(int semesterId, CancellationToken cancellationToken = default)
         {
             return Db.Semesters.AnyAsync(semester => semester.Id == semesterId, cancellationToken);
+        }
+
+        public Task<StudentProfileResponse?> GetByUserIdAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            return
+                (
+                    from Profile in Db.studentProfiles
+                    join user in Db.Users on Profile.UserId equals user.Id
+                    join college in Db.Colleges on Profile.CollegeId equals college.Id
+                    join course in Db.Courses on Profile.CourseId equals course.Id
+                    join semester in Db.Semesters on Profile.SemesterId equals semester.Id
+                    where Profile.UserId == userId
+                    select new StudentProfileResponse
+                    {
+                        FullName = Profile.FullName,
+                        Email = user.Email,
+                        Phone = user.PhoneE164,
+                        CollegeName = college.Name,
+                        CourseName = course.Name,
+                        SemesterName = semester.Name
+                    }
+                ).FirstOrDefaultAsync(cancellationToken);
         }
     }
 }
