@@ -22,6 +22,7 @@ export function LoginPage() {
   onSuccess: (data) => {
 
     if(data.token) localStorage.setItem('earnmate_token',data.token)
+    if(data.refreshToken) localStorage.setItem('earnmate_refresh_token', data.refreshToken)
 
     if(data.role === 'Student'){
         navigate('/home')

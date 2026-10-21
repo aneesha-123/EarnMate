@@ -91,7 +91,21 @@ public class AuthController : ControllerBase
         var data = _mapper.Map<AuthResponseData>(result);
         data.Token = _tokens.Create(result.UserId, result.Role);
         return Ok(ApiResponse<AuthResponseData>.Ok(data, "Login successful"));
+    }
 
-        
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _auth.RefreshAsync(request.RefreshToken, cancellationToken);
+
+        if (!result.Succeeded)
+        {
+            return Unauthorized(ApiResponse<AuthResponseData>.Fail(result.Error ?? "Refresh failed"));
+        }
+
+        var data = _mapper.Map<AuthResponseData>(result);
+        data.Token = _tokens.Create(result.UserId, result.Role);
+
+        return Ok(ApiResponse<AuthResponseData>.Ok(data, "Token refreshed"));
     }
 }

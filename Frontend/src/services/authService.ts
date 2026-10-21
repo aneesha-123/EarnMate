@@ -13,6 +13,7 @@ export type ApiResponse<T> = {
 export type AuthResponseData = {
   userId: number
   token?: string
+  refreshToken?: string
   role?: string
 }
 

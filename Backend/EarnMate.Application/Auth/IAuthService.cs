@@ -26,5 +26,9 @@ namespace EarnMate.Application.Auth
             string? phoneE164,
             string password,
             CancellationToken cancellationToken = default);
+
+        Task<LoginResult> RefreshAsync(
+            string plainRefreshToken,
+            CancellationToken cancellationToken = default);
     }
 }

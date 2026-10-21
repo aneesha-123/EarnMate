@@ -22,6 +22,7 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<Colleges> Colleges => Set<Colleges>();
         public DbSet<Courses> Courses => Set<Courses>();
         public DbSet<Semesters> Semesters => Set<Semesters>();
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

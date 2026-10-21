@@ -14,5 +14,6 @@ namespace EarnMate.Application.Models.DTO
 
         public int UserId { get; set; }
         public string Role { get; set; } = string.Empty;
+        public string RefreshToken { get; set; } = string.Empty;
     }
 }

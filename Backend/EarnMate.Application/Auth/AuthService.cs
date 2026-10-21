@@ -17,16 +17,23 @@ namespace EarnMate.Application.Auth
     {
         private readonly IUserRepository _user;
         private readonly IStudentProfileRepository _profiles;
+        private readonly IRefreshTokenRepository _refreshTokens;
         private readonly PasswordHasher<User> _hasher = new();
         private readonly ILogger<AuthService> _logger;
         private readonly IMapper _mapper;
 
-        public AuthService(IUserRepository user, IStudentProfileRepository studentProfile,ILogger<AuthService> logger,IMapper mapper)
+        public AuthService(
+            IUserRepository user,
+            IStudentProfileRepository studentProfile,
+            IRefreshTokenRepository refreshTokens,
+            ILogger<AuthService> logger,
+            IMapper mapper)
         {
             _user = user;
             _logger = logger;
             _mapper = mapper;
             _profiles = studentProfile;
+            _refreshTokens = refreshTokens;
         }
 
         public async Task<RegisterResult> RegisterAsync(
@@ -162,13 +169,64 @@ namespace EarnMate.Application.Auth
 
             }
 
+            await _refreshTokens.RevokeActiveForUserAsync(user.Id, cancellationToken);
+
+            var plainRefreshToken = RefreshTokenFactory.CreatePlainToken();
+            await _refreshTokens.AddAsync(new RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = RefreshTokenFactory.Hash(plainRefreshToken),
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+                CreateAt = DateTime.UtcNow
+            }, cancellationToken);
+
             user.LastLoginAt = DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
             await _user.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Login succeeded. UserId {UserId}", user.Id);
 
-            return new LoginResult { Succeeded = true,UserId= user.Id,Role = user.Role.Mode.ToString()};
+            return new LoginResult
+            {
+                Succeeded = true,
+                UserId = user.Id,
+                Role = user.Role.Mode.ToString(),
+                RefreshToken = plainRefreshToken
+            };
+        }
+
+        public async Task<LoginResult> RefreshAsync(string plainRefreshToken, CancellationToken cancellationToken = default)
+        {
+            var existing = await _refreshTokens.GetActiveByHashAsync(
+                RefreshTokenFactory.Hash(plainRefreshToken),
+                cancellationToken);
+
+            if (existing is null || !existing.User.IsActive)
+            {
+                _logger.LogWarning("Refresh failed");
+                return new LoginResult { Succeeded = false, Error = "Invalid refresh token." };
+            }
+
+            existing.RevokedAt = DateTime.UtcNow;
+
+            var plainToken = RefreshTokenFactory.CreatePlainToken();
+            await _refreshTokens.AddAsync(new RefreshToken
+            {
+                UserId = existing.UserId,
+                TokenHash = RefreshTokenFactory.Hash(plainToken),
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+                CreateAt = DateTime.UtcNow
+            }, cancellationToken);
+
+            await _refreshTokens.SaveChangesAsync(cancellationToken);
+
+            return new LoginResult
+            {
+                Succeeded = true,
+                UserId = existing.UserId,
+                Role = existing.User.Role.Mode.ToString(),
+                RefreshToken = plainToken
+            };
         }
 
     }
