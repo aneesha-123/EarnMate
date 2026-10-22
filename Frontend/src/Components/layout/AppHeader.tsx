@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { logout as logoutSession } from '../../services/authService'
 
 type AppHeaderProps = {
   name?: string
@@ -17,10 +18,14 @@ export function AppHeader({ name }: AppHeaderProps) {
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'EM'
 
-  function logout() {
-    localStorage.removeItem('earnmate_token')
-    localStorage.removeItem('earnmate_refresh_token')
-    navigate('/login')
+  async function logout() {
+    try {
+      await logoutSession()
+    } finally {
+      localStorage.removeItem('earnmate_token')
+      localStorage.removeItem('earnmate_refresh_token')
+      navigate('/login')
+    }
   }
 
   return (

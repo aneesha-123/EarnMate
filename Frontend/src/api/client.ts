@@ -26,7 +26,10 @@ apiClient.interceptors.response.use(
   async (error) => {
     const original = error.config
     const url = original?.url ?? ''
-    const isAuthCall = url.includes(apiRoutes.auth.login) || url.includes(apiRoutes.auth.refresh)
+    const isAuthCall =
+      url.includes(apiRoutes.auth.login) ||
+      url.includes(apiRoutes.auth.refresh) ||
+      url.includes(apiRoutes.auth.logout)
 
     if (!isAxiosError(error) || error.response?.status !== 401 || original?._retry || isAuthCall) {
       return Promise.reject(error)

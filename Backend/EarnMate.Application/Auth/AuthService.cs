@@ -229,5 +229,27 @@ namespace EarnMate.Application.Auth
             };
         }
 
+        public async Task LogoutAsync(string plainRefreshToken, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(plainRefreshToken))
+            {
+                return;
+            }
+
+            var existing = await _refreshTokens.GetActiveByHashAsync(
+                RefreshTokenFactory.Hash(plainRefreshToken),
+                cancellationToken);
+
+            if (existing is null)
+            {
+                return;
+            }
+
+            existing.RevokedAt = DateTime.UtcNow;
+            await _refreshTokens.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Logout succeeded. UserId {UserId}", existing.UserId);
+        }
+
     }
 }

@@ -108,4 +108,11 @@ public class AuthController : ControllerBase
 
         return Ok(ApiResponse<AuthResponseData>.Ok(data, "Token refreshed"));
     }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        await _auth.LogoutAsync(request.RefreshToken, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(new { }, "Logged out"));
+    }
 }

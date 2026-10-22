@@ -77,6 +77,13 @@ export async function register(
   return response.data.data
 }
 
+export async function logout() {
+  const refreshToken = localStorage.getItem('earnmate_refresh_token')
+  if (!refreshToken) return
+
+  await apiClient.post(apiRoutes.auth.logout, { refreshToken })
+}
+
 export function readApiError(error: unknown) {
   if (!isAxiosError(error)) {
     if (error instanceof Error) return error.message

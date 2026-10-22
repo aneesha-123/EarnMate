@@ -3,6 +3,7 @@ export const apiRoutes = {
         login :'/api/v1/auth/login',
         register:'/api/v1/auth/register',
         refresh:'/api/v1/auth/refresh',
+        logout:'/api/v1/auth/logout',
     },
     colleges:'/api/v1/colleges',
     courses:'/api/v1/courses',

@@ -30,5 +30,9 @@ namespace EarnMate.Application.Auth
         Task<LoginResult> RefreshAsync(
             string plainRefreshToken,
             CancellationToken cancellationToken = default);
+
+        Task LogoutAsync(
+            string plainRefreshToken,
+            CancellationToken cancellationToken = default);
     }
 }
