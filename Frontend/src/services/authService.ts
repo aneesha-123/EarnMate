@@ -45,6 +45,16 @@ export function getSemesters()
   return getLookup(apiRoutes.semesters)
 }
 
+export function getBusinessCategories()
+{
+  return getLookup(apiRoutes.businessCategories)
+}
+
+export function getHubs()
+{
+  return getLookup(apiRoutes.hubs)
+}
+
 export async function login(email: string, password: string): Promise<AuthResponseData>
  {
   const response = await apiClient.post<ApiResponse<AuthResponseData>>(apiRoutes.auth.login, { email, password })
@@ -61,13 +71,34 @@ export async function register(
   collegeId:number,
   courseId:number,
   semesterId:number,
+  businessName:string,
+  businessCategoryId:number,
+  hubId:number,
+  panNumber:string,
+  ownerName:string,
+  acceptedTerms:boolean,
   email: string,
   phoneE164: string | null,
   password: string,
   roleMode: RoleMode,
 ): Promise<AuthResponseData>
  {
-  const response = await apiClient.post<ApiResponse<AuthResponseData>>(apiRoutes.auth.register, { fullName,collegeId,courseId,semesterId,email, phoneE164, password, roleMode })
+  const response = await apiClient.post<ApiResponse<AuthResponseData>>(apiRoutes.auth.register, {
+    fullName,
+    collegeId,
+    courseId,
+    semesterId,
+    businessName,
+    businessCategoryId,
+    hubId,
+    panNumber,
+    ownerName,
+    acceptedTerms,
+    email,
+    phoneE164,
+    password,
+    roleMode,
+  })
 
 
   if (!response.data.success || !response.data.data) {

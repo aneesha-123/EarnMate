@@ -47,5 +47,21 @@ namespace EarnMate.Infrastructure.Repositories
                                 .ToListAsync(cancellationToken);
             return semesterList;
         }
+
+        public async Task<IReadOnlyList<LookupItem>> GetBusinessCategoriesAsync(CancellationToken cancellationToken = default)
+        {
+            return await _Db.BusinessCategories
+                .OrderBy(category => category.Name)
+                .Select(category => new LookupItem { Id = category.Id, Name = category.Name })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<LookupItem>> GetHubsAsync(CancellationToken cancellationToken = default)
+        {
+            return await _Db.Hubs
+                .OrderBy(hub => hub.Name)
+                .Select(hub => new LookupItem { Id = hub.Id, Name = hub.Name })
+                .ToListAsync(cancellationToken);
+        }
     }
 }

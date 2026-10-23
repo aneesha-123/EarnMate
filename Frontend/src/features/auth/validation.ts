@@ -6,6 +6,13 @@ export type FieldError = {
     college?:string,
     course?:string,
     semester?:string,
+    businessName?:string,
+    category?:string,
+    hub?:string,
+    pan?:string,
+    ownerName?:string,
+    confirmPassword?:string,
+    acceptedTerms?:string,
 }
 
 export function validateRegister(email:string,
@@ -16,6 +23,13 @@ export function validateRegister(email:string,
     collegeId:number,
     courseId:number,
     semesterId:number,
+    businessName:string,
+    businessCategoryId:number,
+    hubId:number,
+    panNumber:string,
+    ownerName:string,
+    confirmPassword:string,
+    acceptedTerms:boolean,
 ) : FieldError
 {
     const errors : FieldError={}
@@ -45,6 +59,17 @@ export function validateRegister(email:string,
         if(!courseId) errors.course ='Select a course.'
         if(!semesterId) errors.semester = 'Select a semester.'
 
+    }
+
+    if(role === 'employer')
+    {
+        if(!businessName.trim()) errors.businessName = 'Business name is required.'
+        if(!businessCategoryId) errors.category = 'Select a category.'
+        if(!hubId) errors.hub = 'Select a hub.'
+        if(!/^\d{9}$/.test(panNumber.trim())) errors.pan = 'PAN must be 9 digits.'
+        if(!ownerName.trim()) errors.ownerName = 'Owner name is required.'
+        if(password && password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.'
+        if(!acceptedTerms) errors.acceptedTerms = 'Accept the labor terms to register.'
     }
 
     return errors

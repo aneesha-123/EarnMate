@@ -2,6 +2,7 @@
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
+using EarnMate.Domain.Entities.Employer;
 using EarnMate.Domain.Entities.Student;
 
 namespace EarnMate.Application.Mapping;
@@ -23,6 +24,11 @@ public class AuthProfile : Profile
         CreateMap<RegisterRequest, StudentProfile>()
             .ForMember(profile => profile.UserId, options => options.Ignore())
             .ForMember(profile => profile.FullName, options => options.MapFrom(request => request.FullName.Trim()));
+        CreateMap<RegisterRequest, EmployerProfile>()
+            .ForMember(profile => profile.UserId, options => options.Ignore())
+            .ForMember(profile => profile.BusinessName, options => options.MapFrom(request => request.BusinessName.Trim()))
+            .ForMember(profile => profile.OwnerName, options => options.MapFrom(request => request.OwnerName.Trim()))
+            .ForMember(profile => profile.PanNumber, options => options.MapFrom(request => request.PanNumber.Trim()));
         CreateMap<RegisterResult, AuthResponseData>();
         CreateMap<LoginResult, AuthResponseData>();
     }

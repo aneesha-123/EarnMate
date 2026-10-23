@@ -163,6 +163,143 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("EarnMate.Domain.Entities.Employer.BusinessCategories", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("BusinessCategories", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Cafe / Restaurant"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Retail"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Tuition / Coaching"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Hotel"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Grocery"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Delivery"
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Employer.EmployerProfile", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AcceptedTerms")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("BusinessCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BusinessName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("HubId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OwnerName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PanNumber")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("BusinessCategoryId");
+
+                    b.HasIndex("HubId");
+
+                    b.HasIndex("PanNumber")
+                        .IsUnique();
+
+                    b.ToTable("EmployerProfile", (string)null);
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Employer.Hubs", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Hubs", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Kathmandu"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Lalitpur"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Bhaktapur"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Kirtipur"
+                        });
+                });
+
             modelBuilder.Entity("EarnMate.Domain.Entities.Student.Colleges", b =>
                 {
                     b.Property<int>("Id")
@@ -383,6 +520,27 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Employer.EmployerProfile", b =>
+                {
+                    b.HasOne("EarnMate.Domain.Entities.Employer.BusinessCategories", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Employer.Hubs", null)
+                        .WithMany()
+                        .HasForeignKey("HubId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Auth.User", null)
+                        .WithOne()
+                        .HasForeignKey("EarnMate.Domain.Entities.Employer.EmployerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EarnMate.Domain.Entities.Student.StudentProfile", b =>

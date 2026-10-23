@@ -29,6 +29,7 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
             services.AddScoped<IMasterDataRepository, MasterDataRepository>();
             services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
+            services.AddScoped<IEmployerProfileRepository, EmployerProfileRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             return services;
         }

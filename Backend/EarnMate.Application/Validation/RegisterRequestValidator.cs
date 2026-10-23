@@ -39,6 +39,20 @@ namespace EarnMate.Application.Validation
 
             });
 
+            When(request => request.RoleMode == RoleModeEnum.Employer, () =>
+            {
+                RuleFor(request => request.BusinessName).NotEmpty().MaximumLength(150);
+                RuleFor(request => request.OwnerName).NotEmpty().MaximumLength(150);
+                RuleFor(request => request.BusinessCategoryId).GreaterThan(0);
+                RuleFor(request => request.HubId).GreaterThan(0);
+                RuleFor(request => request.PanNumber)
+                    .Matches(@"^\d{9}$")
+                    .WithMessage("PAN must be 9 digits.");
+                RuleFor(request => request.AcceptedTerms)
+                    .Equal(true)
+                    .WithMessage("Accept the labor terms to register.");
+            });
+
 
         }
 

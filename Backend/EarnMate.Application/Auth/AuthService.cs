@@ -2,6 +2,7 @@
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
+using EarnMate.Domain.Entities.Employer;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ namespace EarnMate.Application.Auth
     {
         private readonly IUserRepository _user;
         private readonly IStudentProfileRepository _profiles;
+        private readonly IEmployerProfileRepository _employers;
         private readonly IRefreshTokenRepository _refreshTokens;
         private readonly PasswordHasher<User> _hasher = new();
         private readonly ILogger<AuthService> _logger;
@@ -25,6 +27,7 @@ namespace EarnMate.Application.Auth
         public AuthService(
             IUserRepository user,
             IStudentProfileRepository studentProfile,
+            IEmployerProfileRepository employerProfile,
             IRefreshTokenRepository refreshTokens,
             ILogger<AuthService> logger,
             IMapper mapper)
@@ -33,6 +36,7 @@ namespace EarnMate.Application.Auth
             _logger = logger;
             _mapper = mapper;
             _profiles = studentProfile;
+            _employers = employerProfile;
             _refreshTokens = refreshTokens;
         }
 
@@ -41,6 +45,12 @@ namespace EarnMate.Application.Auth
             int?collegeId,
             int?courseId,
             int?semesterId,
+            string? businessName,
+            int? businessCategoryId,
+            int? hubId,
+            string? panNumber,
+            string? ownerName,
+            bool acceptedTerms,
             string? email,
             string? phoneE164,
             string password,
@@ -85,6 +95,28 @@ namespace EarnMate.Application.Auth
                 }
             }
 
+            var normalizedPan = string.IsNullOrWhiteSpace(panNumber) ? null : panNumber.Trim();
+
+            if (roleMode == RoleModeEnum.Employer)
+            {
+                if (string.IsNullOrWhiteSpace(businessName)
+                    || string.IsNullOrWhiteSpace(ownerName)
+                    || normalizedPan is null
+                    || !acceptedTerms
+                    || !await _employers.BusinessCategoryExistsAsync(businessCategoryId ?? 0, cancellationToken)
+                    || !await _employers.HubExistsAsync(hubId ?? 0, cancellationToken))
+                {
+                    _logger.LogWarning("Registration failed. Invalid employer details.");
+                    return new RegisterResult { Succeeded = false, Error = "Employer details are incomplete or not found." };
+                }
+
+                if (await _employers.PanExistsAsync(normalizedPan, cancellationToken))
+                {
+                    _logger.LogWarning("Registration failed. PAN already registered.");
+                    return new RegisterResult { Succeeded = false, Error = "This PAN is already registered." };
+                }
+            }
+
             var user = _mapper.Map<User>(new RegisterRequest
             {
                 Email = normalizedEmail,
@@ -120,6 +152,22 @@ namespace EarnMate.Application.Auth
                 profile.UserId = user.Id;
                 await _profiles.AddAsync(profile, cancellationToken);
                 await _profiles.SaveChangesAsync(cancellationToken);
+            }
+
+            if (roleMode == RoleModeEnum.Employer)
+            {
+                var profile = _mapper.Map<EmployerProfile>(new RegisterRequest
+                {
+                    BusinessName = businessName!,
+                    BusinessCategoryId = businessCategoryId!.Value,
+                    HubId = hubId!.Value,
+                    PanNumber = normalizedPan!,
+                    OwnerName = ownerName!,
+                    AcceptedTerms = true
+                });
+                profile.UserId = user.Id;
+                await _employers.AddAsync(profile, cancellationToken);
+                await _employers.SaveChangesAsync(cancellationToken);
             }
 
 

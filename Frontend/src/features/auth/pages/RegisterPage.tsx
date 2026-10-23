@@ -4,7 +4,7 @@ import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import { AuthFormCard } from '../components/AuthFormCard'
 import { RoleToggle } from '../components/RoleToggle'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { register, readApiError, getColleges, getCourses, getSemesters } from '../../../services/authService'
+import { register, readApiError, getColleges, getCourses, getSemesters, getBusinessCategories, getHubs } from '../../../services/authService'
 import { validateRegister, type FieldError } from '../validation'
   type Role = 'student' | 'employer'
 
@@ -22,10 +22,19 @@ export function RegisterPage() {
     const [collegeId, setCollegeId] = useState(0)
     const [courseId,setCourseId]  = useState(0)
     const [semesterId,setSemesterId] = useState(0)
+    const [businessName, setBusinessName] = useState('')
+    const [businessCategoryId, setBusinessCategoryId] = useState(0)
+    const [hubId, setHubId] = useState(0)
+    const [panNumber, setPanNumber] = useState('')
+    const [ownerName, setOwnerName] = useState('')
+    const [confirmPassword, setConfirmPassword] = useState('')
+    const [acceptedTerms, setAcceptedTerms] = useState(false)
 
     const collegesQuery = useQuery({queryKey: ['colleges'], queryFn: getColleges, enabled: role === 'student'})
     const coursesQuery = useQuery({ queryKey: ['courses'], queryFn: getCourses, enabled: role === 'student'})
     const semesterQuery = useQuery({ queryKey: ['semester'], queryFn:getSemesters,enabled: role === 'student'})
+    const categoriesQuery = useQuery({ queryKey: ['business-categories'], queryFn: getBusinessCategories, enabled: role === 'employer' })
+    const hubsQuery = useQuery({ queryKey: ['hubs'], queryFn: getHubs, enabled: role === 'employer' })
     
 
     const registerMutation = useMutation({
@@ -35,6 +44,12 @@ export function RegisterPage() {
         collegeId,
         courseId,
         semesterId,
+        businessName,
+        businessCategoryId,
+        hubId,
+        panNumber,
+        ownerName,
+        acceptedTerms,
         email,
         phone || null,
         password,
@@ -144,13 +159,13 @@ export function RegisterPage() {
           <AuthFormCard
             title={role === 'student' ? 'Create scholar profile' : 'Register your business'}
             subtitle={role === 'student' ? 'Create your scholar profile' : 'Register your business'}
-            submitLabel={registerMutation.isPending ? 'Creating Account...':'Register Student Profile ->'}
+            submitLabel={registerMutation.isPending ? 'Creating Account...' : role === 'student' ? 'Register Student Profile ->' : 'Register Employer Account ->'}
             pending ={registerMutation.isPending}
             onSubmit={(event) =>  {
                     event.preventDefault()
                     setMessage('')
 
-                    const nextErrors = validateRegister(email, phone, password, role, fullName, collegeId, courseId, semesterId)
+                    const nextErrors = validateRegister(email, phone, password, role, fullName, collegeId, courseId, semesterId, businessName, businessCategoryId, hubId, panNumber, ownerName, confirmPassword, acceptedTerms)
                     setErrors(nextErrors)
                     if(Object.keys(nextErrors).length > 0) return
 
@@ -158,12 +173,80 @@ export function RegisterPage() {
                 }}
           >
             <RoleToggle role={role} onChange={setRole} />
+            {role === 'student' && (
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               Full name
               <input value={fullName}
                  onChange={(event) => setFullName(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" placeholder="Aarav Sharma" />
               {errors.fullName && <p className="text-sm font-medium text-rose-600">{errors.fullName}</p>}
             </label>
+            )}
+            {role === 'employer' && (
+              <>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Business / store name
+                  <input
+                    value={businessName}
+                    onChange={(event) => setBusinessName(event.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900"
+                    placeholder="Karma Coffee Roasters"
+                  />
+                  {errors.businessName && <p className="text-sm font-medium text-rose-600">{errors.businessName}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Store category
+                  <select
+                    value={businessCategoryId}
+                    onChange={(event) => setBusinessCategoryId(Number(event.target.value))}
+                    disabled={categoriesQuery.isPending}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans font-normal ${businessCategoryId ? 'text-sm text-slate-900' : 'text-xs text-slate-400'}`}
+                  >
+                    <option value={0}>{categoriesQuery.isPending ? 'Loading categories...' : 'Select a category'}</option>
+                    {categoriesQuery.data?.map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
+                    ))}
+                  </select>
+                  {errors.category && <p className="text-sm font-medium text-rose-600">{errors.category}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Valley branch / hub
+                  <select
+                    value={hubId}
+                    onChange={(event) => setHubId(Number(event.target.value))}
+                    disabled={hubsQuery.isPending}
+                    className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans font-normal ${hubId ? 'text-sm text-slate-900' : 'text-xs text-slate-400'}`}
+                  >
+                    <option value={0}>{hubsQuery.isPending ? 'Loading hubs...' : 'Select a hub'}</option>
+                    {hubsQuery.data?.map((hub) => (
+                      <option key={hub.id} value={hub.id}>{hub.name}</option>
+                    ))}
+                  </select>
+                  {errors.hub && <p className="text-sm font-medium text-rose-600">{errors.hub}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Business PAN / VAT
+                  <input
+                    value={panNumber}
+                    inputMode="numeric"
+                    maxLength={9}
+                    onChange={(event) => setPanNumber(event.target.value.replace(/\D/g, '').slice(0, 9))}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900"
+                    placeholder="9 digits"
+                  />
+                  {errors.pan && <p className="text-sm font-medium text-rose-600">{errors.pan}</p>}
+                </label>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Owner / manager name
+                  <input
+                    value={ownerName}
+                    onChange={(event) => setOwnerName(event.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900"
+                    placeholder="Karma Wangdi"
+                  />
+                  {errors.ownerName && <p className="text-sm font-medium text-rose-600">{errors.ownerName}</p>}
+                </label>
+              </>
+            )}
             {role === 'student' && (
               <>
                 <label className="block space-y-1.5 text-xs font-bold text-slate-700">
@@ -233,6 +316,30 @@ export function RegisterPage() {
                 onChange={(event) => setPassword(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" />
                   {errors.password && <p className="text-sm font-medium text-rose-600">{errors.password}</p>}
             </label>
+            {role === 'employer' && (
+              <>
+                <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+                  Confirm password
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900"
+                  />
+                  {errors.confirmPassword && <p className="text-sm font-medium text-rose-600">{errors.confirmPassword}</p>}
+                </label>
+                <label className="flex items-start gap-2 text-xs font-normal text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(event) => setAcceptedTerms(event.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>I agree to provide fair hourly compensation compliant with Nepal Labor Act 2074.</span>
+                </label>
+                {errors.acceptedTerms && <p className="text-sm font-medium text-rose-600">{errors.acceptedTerms}</p>}
+              </>
+            )}
             {message && (
               <p className="text-sm font-medium text-rose-600">{message}</p>
             )}

@@ -36,6 +36,20 @@ namespace EarnMate.Api.Controllers
             var semesters = await _masterData.GetSemestersAsync(cancellationToken);
             return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(semesters));
         }
+
+        [HttpGet("business-categories")]
+        public async Task<IActionResult> GetBusinessCategories(CancellationToken cancellationToken)
+        {
+            var categories = await _masterData.GetBusinessCategoriesAsync(cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(categories));
+        }
+
+        [HttpGet("hubs")]
+        public async Task<IActionResult> GetHubs(CancellationToken cancellationToken)
+        {
+            var hubs = await _masterData.GetHubsAsync(cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(hubs));
+        }
     }
 
 
