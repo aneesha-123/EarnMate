@@ -12,32 +12,28 @@ public class EmployerProfileConfiguration : IEntityTypeConfiguration<EmployerPro
         builder.ToTable("EmployerProfile");
         builder.HasKey(profile => profile.UserId);
 
-        builder.Property(profile => profile.BusinessName)
-            .IsRequired()
-            .HasMaxLength(150);
+        builder.Property(profile => profile.BusinessName).IsRequired().HasMaxLength(150);
 
-        builder.Property(profile => profile.OwnerName)
-            .IsRequired()
-            .HasMaxLength(150);
+        builder.Property(profile => profile.OwnerName).IsRequired().HasMaxLength(150);
 
-        builder.Property(profile => profile.PanNumber)
-            .IsRequired()
-            .HasMaxLength(9);
+        builder.Property(profile => profile.PanNumber).IsRequired().HasMaxLength(9);
 
-        builder.HasIndex(profile => profile.PanNumber)
-            .IsUnique();
+        builder.HasIndex(profile => profile.PanNumber).IsUnique();
 
-        builder.HasOne<User>()
+        builder
+            .HasOne<User>()
             .WithOne()
             .HasForeignKey<EmployerProfile>(profile => profile.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<BusinessCategories>()
+        builder
+            .HasOne<BusinessCategories>()
             .WithMany()
             .HasForeignKey(profile => profile.BusinessCategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Hubs>()
+        builder
+            .HasOne<Hubs>()
             .WithMany()
             .HasForeignKey(profile => profile.HubId)
             .OnDelete(DeleteBehavior.Restrict);

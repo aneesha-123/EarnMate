@@ -23,12 +23,24 @@ public class AuthProfile : Profile
             .ForMember(user => user.UpdatedAt, options => options.MapFrom(_ => DateTime.UtcNow));
         CreateMap<RegisterRequest, StudentProfile>()
             .ForMember(profile => profile.UserId, options => options.Ignore())
-            .ForMember(profile => profile.FullName, options => options.MapFrom(request => request.FullName.Trim()));
+            .ForMember(
+                profile => profile.FullName,
+                options => options.MapFrom(request => request.FullName.Trim())
+            );
         CreateMap<RegisterRequest, EmployerProfile>()
             .ForMember(profile => profile.UserId, options => options.Ignore())
-            .ForMember(profile => profile.BusinessName, options => options.MapFrom(request => request.BusinessName.Trim()))
-            .ForMember(profile => profile.OwnerName, options => options.MapFrom(request => request.OwnerName.Trim()))
-            .ForMember(profile => profile.PanNumber, options => options.MapFrom(request => request.PanNumber.Trim()));
+            .ForMember(
+                profile => profile.BusinessName,
+                options => options.MapFrom(request => request.BusinessName.Trim())
+            )
+            .ForMember(
+                profile => profile.OwnerName,
+                options => options.MapFrom(request => request.OwnerName.Trim())
+            )
+            .ForMember(
+                profile => profile.PanNumber,
+                options => options.MapFrom(request => request.PanNumber.Trim())
+            );
         CreateMap<RegisterResult, AuthResponseData>();
         CreateMap<LoginResult, AuthResponseData>();
     }

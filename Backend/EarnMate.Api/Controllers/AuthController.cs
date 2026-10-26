@@ -21,9 +21,10 @@ public class AuthController : ControllerBase
     public AuthController(
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
-        IAuthService auth
-        , IMapper mapper
-        , JwtTokenGenerator tokens)
+        IAuthService auth,
+        IMapper mapper,
+        JwtTokenGenerator tokens
+    )
     {
         _validator = validator;
         _loginValidator = loginValidator;
@@ -33,15 +34,21 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Register(
+        RegisterRequest request,
+        CancellationToken cancellationToken
+    )
     {
         //throw new Exception("test failure");
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return BadRequest(ApiResponse<AuthResponseData>.Fail(
-                "Validation failed",
-                validation.Errors.Select(error => error.ErrorMessage)));
+            return BadRequest(
+                ApiResponse<AuthResponseData>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
         }
 
         var result = await _auth.RegisterAsync(
@@ -59,36 +66,48 @@ public class AuthController : ControllerBase
             request.PhoneE164,
             request.Password,
             request.RoleMode,
-            cancellationToken);
+            cancellationToken
+        );
 
         if (!result.Succeeded)
         {
-            return BadRequest(ApiResponse<AuthResponseData>.Fail(result.Error ?? "Registration failed"));
+            return BadRequest(
+                ApiResponse<AuthResponseData>.Fail(result.Error ?? "Registration failed")
+            );
         }
 
         return StatusCode(
             StatusCodes.Status201Created,
             ApiResponse<AuthResponseData>.Ok(
                 _mapper.Map<AuthResponseData>(result),
-                "Registered successfully"));
+                "Registered successfully"
+            )
+        );
     }
 
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Login(
+        LoginRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
         var validation = await _loginValidator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
-            return BadRequest(ApiResponse<AuthResponseData>.Fail(
-                "Validation failed",
-                validation.Errors.Select(error => error.ErrorMessage)));
+            return BadRequest(
+                ApiResponse<AuthResponseData>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
         }
 
         var result = await _auth.LoginAsync(
             request.Email,
             request.PhoneE164,
             request.Password,
-            cancellationToken);
+            cancellationToken
+        );
 
         if (!result.Succeeded)
         {
@@ -100,13 +119,18 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("refresh")]
-    public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Refresh(
+        RefreshRequest request,
+        CancellationToken cancellationToken
+    )
     {
         var result = await _auth.RefreshAsync(request.RefreshToken, cancellationToken);
 
         if (!result.Succeeded)
         {
-            return Unauthorized(ApiResponse<AuthResponseData>.Fail(result.Error ?? "Refresh failed"));
+            return Unauthorized(
+                ApiResponse<AuthResponseData>.Fail(result.Error ?? "Refresh failed")
+            );
         }
 
         var data = _mapper.Map<AuthResponseData>(result);
@@ -116,7 +140,10 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Logout(
+        RefreshRequest request,
+        CancellationToken cancellationToken
+    )
     {
         await _auth.LogoutAsync(request.RefreshToken, cancellationToken);
         return Ok(ApiResponse<object>.Ok(new { }, "Logged out"));

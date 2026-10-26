@@ -11,12 +11,9 @@ public class HubConfiguration : IEntityTypeConfiguration<Hubs>
         builder.ToTable("Hubs");
         builder.HasKey(hub => hub.Id);
 
-        builder.Property(hub => hub.Name)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(hub => hub.Name).IsRequired().HasMaxLength(200);
 
-        builder.HasIndex(hub => hub.Name)
-            .IsUnique();
+        builder.HasIndex(hub => hub.Name).IsUnique();
 
         builder.HasData(
             new Hubs { Id = 1, Name = "Kathmandu" },

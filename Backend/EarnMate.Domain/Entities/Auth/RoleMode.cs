@@ -10,6 +10,6 @@ namespace EarnMate.Domain.Entities.Auth
     {
         Student = 1,
         Employer = 2,
-        Admin = 3
+        Admin = 3,
     }
 }

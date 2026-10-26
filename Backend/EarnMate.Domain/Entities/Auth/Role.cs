@@ -7,7 +7,7 @@ public class Role
 
     public RoleModeEnum Mode { get; set; }
 
-    // Navigation Property one to Many 
+    // Navigation Property one to Many
 
     public ICollection<User> Users { get; set; } = new List<User>();
 }

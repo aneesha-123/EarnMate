@@ -1,4 +1,4 @@
-
+using System.Text;
 using EarnMate.Api.Error;
 using EarnMate.Application.Auth;
 using EarnMate.Application.Mapping;
@@ -6,7 +6,7 @@ using EarnMate.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
-using System.Text;
+
 namespace EarnMate.Api
 {
     public class Program
@@ -18,19 +18,17 @@ namespace EarnMate.Api
             Log.Logger = new LoggerConfiguration()
                 .ReadFrom.Configuration(builder.Configuration)
                 .WriteTo.Console()
-                .WriteTo.File(
-                    "logs/earnmate-.log",
-                    rollingInterval: RollingInterval.Day)
+                .WriteTo.File("logs/earnmate-.log", rollingInterval: RollingInterval.Day)
                 .CreateLogger();
 
             try
             {
-
                 builder.Host.UseSerilog();
                 // Add services to the container.
 
                 builder.Services.AddControllers();
-                builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                builder
+                    .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     .AddJwtBearer(options =>
                     {
                         options.TokenValidationParameters = new TokenValidationParameters
@@ -42,17 +40,22 @@ namespace EarnMate.Api
                             ValidIssuer = builder.Configuration["Jwt:Issuer"],
                             ValidAudience = builder.Configuration["Jwt:Audience"],
                             IssuerSigningKey = new SymmetricSecurityKey(
-                                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+                                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)
+                            ),
                         };
                     });
                 builder.Services.AddAutoMapper(typeof(AuthProfile).Assembly);
 
                 builder.Services.AddCors(options =>
                 {
-                    options.AddPolicy("Frontend", policy =>
-                        policy.WithOrigins("http://localhost:5173", "http://localhost:5174")
-                            .AllowAnyHeader()
-                            .AllowAnyMethod());
+                    options.AddPolicy(
+                        "Frontend",
+                        policy =>
+                            policy
+                                .WithOrigins("http://localhost:5173", "http://localhost:5174")
+                                .AllowAnyHeader()
+                                .AllowAnyMethod()
+                    );
                 });
                 builder.Services.AddInfrastructure(builder.Configuration);
                 builder.Services.AddSingleton<JwtTokenGenerator>();
@@ -81,12 +84,11 @@ namespace EarnMate.Api
                 app.UseAuthentication();
                 app.UseAuthorization();
 
-
                 app.MapControllers();
 
                 app.Run();
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 Log.Fatal(ex, "Earnmate Api failed to start");
                 throw;
@@ -95,7 +97,6 @@ namespace EarnMate.Api
             {
                 Log.CloseAndFlush();
             }
-            
         }
     }
 }

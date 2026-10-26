@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace EarnMate.Api.Error
 {
-    public class GlobalExceptionHandler :IExceptionHandler
+    public class GlobalExceptionHandler : IExceptionHandler
     {
         private readonly ILogger<GlobalExceptionHandler> _logger;
 
@@ -16,18 +16,16 @@ namespace EarnMate.Api.Error
             HttpContext httpContext,
             Exception exception,
             CancellationToken cancellationToken
-            )
+        )
         {
             _logger.LogError(exception, "Unhandled exception");
             httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
             await httpContext.Response.WriteAsJsonAsync(
                 ApiResponse<object>.Fail("an unexpected error occured"),
                 cancellationToken
-
-                );
+            );
 
             return true;
-
         }
     }
 }

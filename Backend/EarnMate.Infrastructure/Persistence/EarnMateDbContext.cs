@@ -10,12 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EarnMate.Infrastructure.Persistence
 {
-    public class EarnMateDbContext:DbContext
+    public class EarnMateDbContext : DbContext
     {
-        public EarnMateDbContext(DbContextOptions<EarnMateDbContext> options):base(options)
-        {
-
-        }
+        public EarnMateDbContext(DbContextOptions<EarnMateDbContext> options)
+            : base(options) { }
 
         public DbSet<User> Users => Set<User>();
         public DbSet<Role> Roles => Set<Role>();

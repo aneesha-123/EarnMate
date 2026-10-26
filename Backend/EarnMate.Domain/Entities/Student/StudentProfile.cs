@@ -13,6 +13,6 @@ namespace EarnMate.Domain.Entities.Student
         public int CollegeId { get; set; }
 
         public int CourseId { get; set; }
-        public int SemesterId {  get; set; }
+        public int SemesterId { get; set; }
     }
 }

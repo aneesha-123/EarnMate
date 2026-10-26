@@ -11,6 +11,5 @@ namespace EarnMate.Application.Models.DTO
         public string? Email { get; set; }
         public string? PhoneE164 { get; set; }
         public string Password { get; set; } = string.Empty;
-
     }
 }

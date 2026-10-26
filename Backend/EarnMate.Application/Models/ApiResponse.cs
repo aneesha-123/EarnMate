@@ -10,19 +10,19 @@ public class ApiResponse<T>
 
     public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
 
-    public static ApiResponse<T> Ok(T data, string message = "Success")
-        => new()
+    public static ApiResponse<T> Ok(T data, string message = "Success") =>
+        new()
         {
             Success = true,
             Message = message,
-            Data = data
+            Data = data,
         };
 
-    public static ApiResponse<T> Fail(string message, IEnumerable<string>? errors = null)
-        => new()
+    public static ApiResponse<T> Fail(string message, IEnumerable<string>? errors = null) =>
+        new()
         {
             Success = false,
             Message = message,
-            Errors = errors?.ToList() ?? new List<string> { message }
+            Errors = errors?.ToList() ?? new List<string> { message },
         };
 }

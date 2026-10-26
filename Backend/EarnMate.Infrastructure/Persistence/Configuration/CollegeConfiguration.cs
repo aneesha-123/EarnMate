@@ -1,11 +1,11 @@
-﻿using EarnMate.Domain.Entities.Student;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using EarnMate.Domain.Entities.Student;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EarnMate.Infrastructure.Persistence.Configuration
 {
@@ -16,12 +16,9 @@ namespace EarnMate.Infrastructure.Persistence.Configuration
             builder.ToTable("Colleges");
             builder.HasKey(college => college.Id);
 
-            builder.Property(college => college.Name)
-                .IsRequired()
-                .HasMaxLength(200);
+            builder.Property(college => college.Name).IsRequired().HasMaxLength(200);
 
-            builder.HasIndex(college => college.Name)
-                .IsUnique();
+            builder.HasIndex(college => college.Name).IsUnique();
 
             builder.HasData(
                 new Colleges { Id = 1, Name = "Tribhuvan University" },
@@ -29,7 +26,7 @@ namespace EarnMate.Infrastructure.Persistence.Configuration
                 new Colleges { Id = 3, Name = "Pulchowk Campus" },
                 new Colleges { Id = 4, Name = "Kathmandu Engineering College" },
                 new Colleges { Id = 5, Name = "St. Xavier's College" }
-                );
+            );
         }
     }
 }

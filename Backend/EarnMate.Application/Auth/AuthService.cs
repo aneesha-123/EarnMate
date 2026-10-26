@@ -1,4 +1,9 @@
-﻿using AutoMapper;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using AutoMapper;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
@@ -6,15 +11,10 @@ using EarnMate.Domain.Entities.Employer;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace EarnMate.Application.Auth
 {
-    public class AuthService :IAuthService
+    public class AuthService : IAuthService
     {
         private readonly IUserRepository _user;
         private readonly IStudentProfileRepository _profiles;
@@ -30,7 +30,8 @@ namespace EarnMate.Application.Auth
             IEmployerProfileRepository employerProfile,
             IRefreshTokenRepository refreshTokens,
             ILogger<AuthService> logger,
-            IMapper mapper)
+            IMapper mapper
+        )
         {
             _user = user;
             _logger = logger;
@@ -42,9 +43,9 @@ namespace EarnMate.Application.Auth
 
         public async Task<RegisterResult> RegisterAsync(
             string? fullName,
-            int?collegeId,
-            int?courseId,
-            int?semesterId,
+            int? collegeId,
+            int? courseId,
+            int? semesterId,
             string? businessName,
             int? businessCategoryId,
             int? hubId,
@@ -56,42 +57,62 @@ namespace EarnMate.Application.Auth
             string password,
             RoleModeEnum roleMode,
             CancellationToken cancellationToken = default
-            )
+        )
         {
             var normalizedEmail = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
             var normalizedPhone = string.IsNullOrWhiteSpace(phoneE164) ? null : phoneE164.Trim();
 
-            if(normalizedEmail is not null && await _user.GetByEmailAsync(normalizedEmail, cancellationToken) is not null)
+            if (
+                normalizedEmail is not null
+                && await _user.GetByEmailAsync(normalizedEmail, cancellationToken) is not null
+            )
             {
                 _logger.LogWarning("Registration failed. Email already registered");
 
-                return new RegisterResult { Succeeded = false, Error = "Email is already registered." };
+                return new RegisterResult
+                {
+                    Succeeded = false,
+                    Error = "Email is already registered.",
+                };
             }
 
-            if (normalizedPhone is not null && await _user.GetByPhoneAsync(normalizedPhone, cancellationToken) is not null)
+            if (
+                normalizedPhone is not null
+                && await _user.GetByPhoneAsync(normalizedPhone, cancellationToken) is not null
+            )
             {
                 _logger.LogWarning("Registration failed. Phone already registered");
 
-                return new RegisterResult { Succeeded = false, Error = "Phone is already registered." };
+                return new RegisterResult
+                {
+                    Succeeded = false,
+                    Error = "Phone is already registered.",
+                };
             }
 
             var role = await _user.GetRolesByModeAsync(roleMode, cancellationToken);
-            if(role is null)
+            if (role is null)
             {
                 _logger.LogInformation("Role Missmatched");
 
                 return new RegisterResult { Succeeded = false, Error = "Role was not found." };
             }
 
-            if(roleMode == RoleModeEnum.Student)
+            if (roleMode == RoleModeEnum.Student)
             {
-                if (string.IsNullOrWhiteSpace(fullName)
-               || !await _profiles.CollegeExistAsync(collegeId ?? 0, cancellationToken)
-               || !await _profiles.CourseExistAsync(courseId ?? 0, cancellationToken)
-               || !await _profiles.SemesterExistsAsync(semesterId ?? 0, cancellationToken))
-                        {
+                if (
+                    string.IsNullOrWhiteSpace(fullName)
+                    || !await _profiles.CollegeExistAsync(collegeId ?? 0, cancellationToken)
+                    || !await _profiles.CourseExistAsync(courseId ?? 0, cancellationToken)
+                    || !await _profiles.SemesterExistsAsync(semesterId ?? 0, cancellationToken)
+                )
+                {
                     _logger.LogWarning("Registration failed. Invalid student details.");
-                    return new RegisterResult { Succeeded = false, Error = "Student details are incomplete or not found." };
+                    return new RegisterResult
+                    {
+                        Succeeded = false,
+                        Error = "Student details are incomplete or not found.",
+                    };
                 }
             }
 
@@ -99,29 +120,40 @@ namespace EarnMate.Application.Auth
 
             if (roleMode == RoleModeEnum.Employer)
             {
-                if (string.IsNullOrWhiteSpace(businessName)
+                if (
+                    string.IsNullOrWhiteSpace(businessName)
                     || string.IsNullOrWhiteSpace(ownerName)
                     || normalizedPan is null
                     || !acceptedTerms
-                    || !await _employers.BusinessCategoryExistsAsync(businessCategoryId ?? 0, cancellationToken)
-                    || !await _employers.HubExistsAsync(hubId ?? 0, cancellationToken))
+                    || !await _employers.BusinessCategoryExistsAsync(
+                        businessCategoryId ?? 0,
+                        cancellationToken
+                    )
+                    || !await _employers.HubExistsAsync(hubId ?? 0, cancellationToken)
+                )
                 {
                     _logger.LogWarning("Registration failed. Invalid employer details.");
-                    return new RegisterResult { Succeeded = false, Error = "Employer details are incomplete or not found." };
+                    return new RegisterResult
+                    {
+                        Succeeded = false,
+                        Error = "Employer details are incomplete or not found.",
+                    };
                 }
 
                 if (await _employers.PanExistsAsync(normalizedPan, cancellationToken))
                 {
                     _logger.LogWarning("Registration failed. PAN already registered.");
-                    return new RegisterResult { Succeeded = false, Error = "This PAN is already registered." };
+                    return new RegisterResult
+                    {
+                        Succeeded = false,
+                        Error = "This PAN is already registered.",
+                    };
                 }
             }
 
-            var user = _mapper.Map<User>(new RegisterRequest
-            {
-                Email = normalizedEmail,
-                PhoneE164 = normalizedPhone
-            });
+            var user = _mapper.Map<User>(
+                new RegisterRequest { Email = normalizedEmail, PhoneE164 = normalizedPhone }
+            );
 
             //    new User
             //{
@@ -142,13 +174,15 @@ namespace EarnMate.Application.Auth
 
             if (roleMode == RoleModeEnum.Student)
             {
-                var profile = _mapper.Map<StudentProfile>(new RegisterRequest
-                {
-                    FullName = fullName!,
-                    CollegeId = collegeId!.Value,
-                    CourseId = courseId!.Value,
-                    SemesterId = semesterId!.Value
-                });
+                var profile = _mapper.Map<StudentProfile>(
+                    new RegisterRequest
+                    {
+                        FullName = fullName!,
+                        CollegeId = collegeId!.Value,
+                        CourseId = courseId!.Value,
+                        SemesterId = semesterId!.Value,
+                    }
+                );
                 profile.UserId = user.Id;
                 await _profiles.AddAsync(profile, cancellationToken);
                 await _profiles.SaveChangesAsync(cancellationToken);
@@ -156,25 +190,25 @@ namespace EarnMate.Application.Auth
 
             if (roleMode == RoleModeEnum.Employer)
             {
-                var profile = _mapper.Map<EmployerProfile>(new RegisterRequest
-                {
-                    BusinessName = businessName!,
-                    BusinessCategoryId = businessCategoryId!.Value,
-                    HubId = hubId!.Value,
-                    PanNumber = normalizedPan!,
-                    OwnerName = ownerName!,
-                    AcceptedTerms = true
-                });
+                var profile = _mapper.Map<EmployerProfile>(
+                    new RegisterRequest
+                    {
+                        BusinessName = businessName!,
+                        BusinessCategoryId = businessCategoryId!.Value,
+                        HubId = hubId!.Value,
+                        PanNumber = normalizedPan!,
+                        OwnerName = ownerName!,
+                        AcceptedTerms = true,
+                    }
+                );
                 profile.UserId = user.Id;
                 await _employers.AddAsync(profile, cancellationToken);
                 await _employers.SaveChangesAsync(cancellationToken);
             }
 
-
             _logger.LogInformation("User registered. UserId {UserId}", user.Id);
 
             return new RegisterResult { Succeeded = true, UserId = user.Id };
-
         }
 
         public async Task<LoginResult> LoginAsync(
@@ -182,51 +216,59 @@ namespace EarnMate.Application.Auth
             string? phoneE164,
             string password,
             CancellationToken cancellationToken = default
-            )
+        )
         {
             var normalizedEmail = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
             var normalizedPhone = string.IsNullOrWhiteSpace(phoneE164) ? null : phoneE164.Trim();
 
             User? user = null;
 
-            if(normalizedEmail is not null)
+            if (normalizedEmail is not null)
             {
                 user = await _user.GetByEmailAsync(normalizedEmail, cancellationToken);
             }
-            else if(normalizedPhone is not null)
+            else if (normalizedPhone is not null)
             {
                 user = await _user.GetByPhoneAsync(normalizedPhone, cancellationToken);
             }
 
-            if(user is null || !user.IsActive)
+            if (user is null || !user.IsActive)
             {
                 _logger.LogWarning("Login failed,Invalid email, phone, or password.");
 
-                return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
-
+                return new LoginResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid email, phone, or password.",
+                };
             }
 
             var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
 
-
-            if (verification == PasswordVerificationResult.Failed )
+            if (verification == PasswordVerificationResult.Failed)
             {
                 _logger.LogWarning("Login failed,Password Missmatch");
 
-                return new LoginResult { Succeeded = false, Error = "Invalid email, phone, or password." };
-
+                return new LoginResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid email, phone, or password.",
+                };
             }
 
             await _refreshTokens.RevokeActiveForUserAsync(user.Id, cancellationToken);
 
             var plainRefreshToken = RefreshTokenFactory.CreatePlainToken();
-            await _refreshTokens.AddAsync(new RefreshToken
-            {
-                UserId = user.Id,
-                TokenHash = RefreshTokenFactory.Hash(plainRefreshToken),
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                CreateAt = DateTime.UtcNow
-            }, cancellationToken);
+            await _refreshTokens.AddAsync(
+                new RefreshToken
+                {
+                    UserId = user.Id,
+                    TokenHash = RefreshTokenFactory.Hash(plainRefreshToken),
+                    ExpiresAt = DateTime.UtcNow.AddDays(7),
+                    CreateAt = DateTime.UtcNow,
+                },
+                cancellationToken
+            );
 
             user.LastLoginAt = DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
@@ -239,15 +281,19 @@ namespace EarnMate.Application.Auth
                 Succeeded = true,
                 UserId = user.Id,
                 Role = user.Role.Mode.ToString(),
-                RefreshToken = plainRefreshToken
+                RefreshToken = plainRefreshToken,
             };
         }
 
-        public async Task<LoginResult> RefreshAsync(string plainRefreshToken, CancellationToken cancellationToken = default)
+        public async Task<LoginResult> RefreshAsync(
+            string plainRefreshToken,
+            CancellationToken cancellationToken = default
+        )
         {
             var existing = await _refreshTokens.GetActiveByHashAsync(
                 RefreshTokenFactory.Hash(plainRefreshToken),
-                cancellationToken);
+                cancellationToken
+            );
 
             if (existing is null || !existing.User.IsActive)
             {
@@ -258,13 +304,16 @@ namespace EarnMate.Application.Auth
             existing.RevokedAt = DateTime.UtcNow;
 
             var plainToken = RefreshTokenFactory.CreatePlainToken();
-            await _refreshTokens.AddAsync(new RefreshToken
-            {
-                UserId = existing.UserId,
-                TokenHash = RefreshTokenFactory.Hash(plainToken),
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                CreateAt = DateTime.UtcNow
-            }, cancellationToken);
+            await _refreshTokens.AddAsync(
+                new RefreshToken
+                {
+                    UserId = existing.UserId,
+                    TokenHash = RefreshTokenFactory.Hash(plainToken),
+                    ExpiresAt = DateTime.UtcNow.AddDays(7),
+                    CreateAt = DateTime.UtcNow,
+                },
+                cancellationToken
+            );
 
             await _refreshTokens.SaveChangesAsync(cancellationToken);
 
@@ -273,11 +322,14 @@ namespace EarnMate.Application.Auth
                 Succeeded = true,
                 UserId = existing.UserId,
                 Role = existing.User.Role.Mode.ToString(),
-                RefreshToken = plainToken
+                RefreshToken = plainToken,
             };
         }
 
-        public async Task LogoutAsync(string plainRefreshToken, CancellationToken cancellationToken = default)
+        public async Task LogoutAsync(
+            string plainRefreshToken,
+            CancellationToken cancellationToken = default
+        )
         {
             if (string.IsNullOrWhiteSpace(plainRefreshToken))
             {
@@ -286,7 +338,8 @@ namespace EarnMate.Application.Auth
 
             var existing = await _refreshTokens.GetActiveByHashAsync(
                 RefreshTokenFactory.Hash(plainRefreshToken),
-                cancellationToken);
+                cancellationToken
+            );
 
             if (existing is null)
             {
@@ -298,6 +351,5 @@ namespace EarnMate.Application.Auth
 
             _logger.LogInformation("Logout succeeded. UserId {UserId}", existing.UserId);
         }
-
     }
 }

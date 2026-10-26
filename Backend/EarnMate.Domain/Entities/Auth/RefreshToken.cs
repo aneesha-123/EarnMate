@@ -14,8 +14,7 @@ namespace EarnMate.Domain.Entities.Auth
 
         public string TokenHash { get; set; } = string.Empty;
         public DateTime ExpiresAt { get; set; }
-        public DateTime CreateAt{ get; set; }
+        public DateTime CreateAt { get; set; }
         public DateTime? RevokedAt { get; set; }
-
     }
 }

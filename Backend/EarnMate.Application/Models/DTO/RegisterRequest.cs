@@ -1,9 +1,9 @@
-﻿using EarnMate.Domain.Entities.Auth;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using EarnMate.Domain.Entities.Auth;
 
 namespace EarnMate.Application.Models.DTO
 {

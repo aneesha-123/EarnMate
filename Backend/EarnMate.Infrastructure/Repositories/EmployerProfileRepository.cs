@@ -7,13 +7,18 @@ namespace EarnMate.Infrastructure.Repositories;
 
 public class EmployerProfileRepository : Repository<EmployerProfile>, IEmployerProfileRepository
 {
-    public EmployerProfileRepository(EarnMateDbContext db) : base(db)
-    {
-    }
+    public EmployerProfileRepository(EarnMateDbContext db)
+        : base(db) { }
 
-    public Task<bool> BusinessCategoryExistsAsync(int categoryId, CancellationToken cancellationToken = default)
+    public Task<bool> BusinessCategoryExistsAsync(
+        int categoryId,
+        CancellationToken cancellationToken = default
+    )
     {
-        return Db.BusinessCategories.AnyAsync(category => category.Id == categoryId, cancellationToken);
+        return Db.BusinessCategories.AnyAsync(
+            category => category.Id == categoryId,
+            cancellationToken
+        );
     }
 
     public Task<bool> HubExistsAsync(int hubId, CancellationToken cancellationToken = default)
@@ -21,7 +26,10 @@ public class EmployerProfileRepository : Repository<EmployerProfile>, IEmployerP
         return Db.Hubs.AnyAsync(hub => hub.Id == hubId, cancellationToken);
     }
 
-    public Task<bool> PanExistsAsync(string panNumber, CancellationToken cancellationToken = default)
+    public Task<bool> PanExistsAsync(
+        string panNumber,
+        CancellationToken cancellationToken = default
+    )
     {
         return Set.AnyAsync(profile => profile.PanNumber == panNumber, cancellationToken);
     }

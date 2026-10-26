@@ -1,8 +1,8 @@
-﻿using EarnMate.Application.Contracts;
+﻿using System.Runtime.Intrinsics;
+using EarnMate.Application.Contracts;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using Microsoft.AspNetCore.Mvc;
-using System.Runtime.Intrinsics;
 
 namespace EarnMate.Api.Controllers
 {
@@ -11,13 +11,14 @@ namespace EarnMate.Api.Controllers
     public class MasterDataController : ControllerBase
     {
         private readonly IMasterDataRepository _masterData;
+
         public MasterDataController(IMasterDataRepository masterData)
         {
             _masterData = masterData;
         }
 
         [HttpGet("colleges")]
-        public async Task<IActionResult> GetColleges(CancellationToken cancellationToken=default)
+        public async Task<IActionResult> GetColleges(CancellationToken cancellationToken = default)
         {
             var colleges = await _masterData.GetCollegesAsync(cancellationToken);
             return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(colleges));
@@ -51,8 +52,4 @@ namespace EarnMate.Api.Controllers
             return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(hubs));
         }
     }
-
-
-
 }
-
