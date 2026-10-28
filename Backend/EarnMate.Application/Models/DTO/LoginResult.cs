@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using EarnMate.Application.Models;
 
 namespace EarnMate.Application.Models.DTO
 {
@@ -15,5 +11,6 @@ namespace EarnMate.Application.Models.DTO
         public int UserId { get; set; }
         public string Role { get; set; } = string.Empty;
         public string RefreshToken { get; set; } = string.Empty;
+        public AuthResponseData? Data { get; init; }
     }
 }

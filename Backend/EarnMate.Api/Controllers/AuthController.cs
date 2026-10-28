@@ -1,5 +1,4 @@
-﻿using AutoMapper;
-using EarnMate.Application.Auth;
+﻿using EarnMate.Application.Auth;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using FluentValidation;
@@ -14,22 +13,18 @@ public class AuthController : ControllerBase
     private readonly IAuthService _auth;
     private readonly IValidator<RegisterRequest> _validator;
     private readonly IValidator<LoginRequest> _loginValidator;
-    private readonly IMapper _mapper;
-
     private readonly JwtTokenGenerator _tokens;
 
     public AuthController(
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
         IAuthService auth,
-        IMapper mapper,
         JwtTokenGenerator tokens
     )
     {
         _validator = validator;
         _loginValidator = loginValidator;
         _auth = auth;
-        _mapper = mapper;
         _tokens = tokens;
     }
 
@@ -39,7 +34,6 @@ public class AuthController : ControllerBase
         CancellationToken cancellationToken
     )
     {
-        //throw new Exception("test failure");
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
         {
@@ -69,7 +63,7 @@ public class AuthController : ControllerBase
             cancellationToken
         );
 
-        if (!result.Succeeded)
+        if (!result.Succeeded || result.Data is null)
         {
             return BadRequest(
                 ApiResponse<AuthResponseData>.Fail(result.Error ?? "Registration failed")
@@ -78,10 +72,7 @@ public class AuthController : ControllerBase
 
         return StatusCode(
             StatusCodes.Status201Created,
-            ApiResponse<AuthResponseData>.Ok(
-                _mapper.Map<AuthResponseData>(result),
-                "Registered successfully"
-            )
+            ApiResponse<AuthResponseData>.Ok(result.Data, "Registered successfully")
         );
     }
 
@@ -109,11 +100,12 @@ public class AuthController : ControllerBase
             cancellationToken
         );
 
-        if (!result.Succeeded)
+        if (!result.Succeeded || result.Data is null)
         {
             return Unauthorized(ApiResponse<AuthResponseData>.Fail(result.Error ?? "Login failed"));
         }
-        var data = _mapper.Map<AuthResponseData>(result);
+
+        var data = result.Data;
         data.Token = _tokens.Create(result.UserId, result.Role);
         return Ok(ApiResponse<AuthResponseData>.Ok(data, "Login successful"));
     }
@@ -126,14 +118,14 @@ public class AuthController : ControllerBase
     {
         var result = await _auth.RefreshAsync(request.RefreshToken, cancellationToken);
 
-        if (!result.Succeeded)
+        if (!result.Succeeded || result.Data is null)
         {
             return Unauthorized(
                 ApiResponse<AuthResponseData>.Fail(result.Error ?? "Refresh failed")
             );
         }
 
-        var data = _mapper.Map<AuthResponseData>(result);
+        var data = result.Data;
         data.Token = _tokens.Create(result.UserId, result.Role);
 
         return Ok(ApiResponse<AuthResponseData>.Ok(data, "Token refreshed"));

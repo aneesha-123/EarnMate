@@ -1,55 +1,53 @@
-﻿using System.Runtime.Intrinsics;
-using EarnMate.Application.Contracts;
+﻿using EarnMate.Application.MasterData;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EarnMate.Api.Controllers
+namespace EarnMate.Api.Controllers;
+
+[ApiController]
+[Route("api/v1")]
+public class MasterDataController : ControllerBase
 {
-    [ApiController]
-    [Route("api/v1")]
-    public class MasterDataController : ControllerBase
+    private readonly IMasterDataService _masterData;
+
+    public MasterDataController(IMasterDataService masterData)
     {
-        private readonly IMasterDataRepository _masterData;
+        _masterData = masterData;
+    }
 
-        public MasterDataController(IMasterDataRepository masterData)
-        {
-            _masterData = masterData;
-        }
+    [HttpGet("colleges")]
+    public async Task<IActionResult> GetColleges(CancellationToken cancellationToken = default)
+    {
+        var colleges = await _masterData.GetCollegesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(colleges));
+    }
 
-        [HttpGet("colleges")]
-        public async Task<IActionResult> GetColleges(CancellationToken cancellationToken = default)
-        {
-            var colleges = await _masterData.GetCollegesAsync(cancellationToken);
-            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(colleges));
-        }
+    [HttpGet("courses")]
+    public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
+    {
+        var courses = await _masterData.GetCoursesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(courses));
+    }
 
-        [HttpGet("courses")]
-        public async Task<IActionResult> GetCourses(CancellationToken cancellationToken)
-        {
-            var courses = await _masterData.GetCoursesAsync(cancellationToken);
-            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(courses));
-        }
+    [HttpGet("semesters")]
+    public async Task<IActionResult> GetSemesters(CancellationToken cancellationToken)
+    {
+        var semesters = await _masterData.GetSemestersAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(semesters));
+    }
 
-        [HttpGet("semesters")]
-        public async Task<IActionResult> GetSemesters(CancellationToken cancellationToken)
-        {
-            var semesters = await _masterData.GetSemestersAsync(cancellationToken);
-            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(semesters));
-        }
+    [HttpGet("business-categories")]
+    public async Task<IActionResult> GetBusinessCategories(CancellationToken cancellationToken)
+    {
+        var categories = await _masterData.GetBusinessCategoriesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(categories));
+    }
 
-        [HttpGet("business-categories")]
-        public async Task<IActionResult> GetBusinessCategories(CancellationToken cancellationToken)
-        {
-            var categories = await _masterData.GetBusinessCategoriesAsync(cancellationToken);
-            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(categories));
-        }
-
-        [HttpGet("hubs")]
-        public async Task<IActionResult> GetHubs(CancellationToken cancellationToken)
-        {
-            var hubs = await _masterData.GetHubsAsync(cancellationToken);
-            return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(hubs));
-        }
+    [HttpGet("hubs")]
+    public async Task<IActionResult> GetHubs(CancellationToken cancellationToken)
+    {
+        var hubs = await _masterData.GetHubsAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(hubs));
     }
 }

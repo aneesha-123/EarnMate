@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using AutoMapper;
 using EarnMate.Application.Contracts;
+using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Domain.Entities.Employer;
@@ -208,7 +209,7 @@ namespace EarnMate.Application.Auth
 
             _logger.LogInformation("User registered. UserId {UserId}", user.Id);
 
-            return new RegisterResult { Succeeded = true, UserId = user.Id };
+            return Registered(user.Id);
         }
 
         public async Task<LoginResult> LoginAsync(
@@ -276,13 +277,7 @@ namespace EarnMate.Application.Auth
 
             _logger.LogInformation("Login succeeded. UserId {UserId}", user.Id);
 
-            return new LoginResult
-            {
-                Succeeded = true,
-                UserId = user.Id,
-                Role = user.Role.Mode.ToString(),
-                RefreshToken = plainRefreshToken,
-            };
+            return LoggedIn(user.Id, user.Role.Mode.ToString(), plainRefreshToken);
         }
 
         public async Task<LoginResult> RefreshAsync(
@@ -317,13 +312,7 @@ namespace EarnMate.Application.Auth
 
             await _refreshTokens.SaveChangesAsync(cancellationToken);
 
-            return new LoginResult
-            {
-                Succeeded = true,
-                UserId = existing.UserId,
-                Role = existing.User.Role.Mode.ToString(),
-                RefreshToken = plainToken,
-            };
+            return LoggedIn(existing.UserId, existing.User.Role.Mode.ToString(), plainToken);
         }
 
         public async Task LogoutAsync(
@@ -350,6 +339,36 @@ namespace EarnMate.Application.Auth
             await _refreshTokens.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Logout succeeded. UserId {UserId}", existing.UserId);
+        }
+
+        private RegisterResult Registered(int userId)
+        {
+            var result = new RegisterResult { Succeeded = true, UserId = userId };
+            return new RegisterResult
+            {
+                Succeeded = true,
+                UserId = userId,
+                Data = _mapper.Map<AuthResponseData>(result),
+            };
+        }
+
+        private LoginResult LoggedIn(int userId, string role, string refreshToken)
+        {
+            var result = new LoginResult
+            {
+                Succeeded = true,
+                UserId = userId,
+                Role = role,
+                RefreshToken = refreshToken,
+            };
+            return new LoginResult
+            {
+                Succeeded = true,
+                UserId = userId,
+                Role = role,
+                RefreshToken = refreshToken,
+                Data = _mapper.Map<AuthResponseData>(result),
+            };
         }
     }
 }

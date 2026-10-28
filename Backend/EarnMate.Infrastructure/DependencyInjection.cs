@@ -5,7 +5,9 @@ using System.Text;
 using System.Threading.Tasks;
 using EarnMate.Application.Auth;
 using EarnMate.Application.Contracts;
+using EarnMate.Application.MasterData;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Students;
 using EarnMate.Application.Validation;
 using EarnMate.Infrastructure.Persistence;
 using EarnMate.Infrastructure.Repositories;
@@ -35,6 +37,8 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
             services.AddScoped<IEmployerProfileRepository, EmployerProfileRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            services.AddScoped<IStudentService, StudentService>();
+            services.AddScoped<IMasterDataService, MasterDataService>();
             return services;
         }
     }
