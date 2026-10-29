@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Domain.Entities.Employer;
+using EarnMate.Domain.Entities.Shift;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,11 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<EmployerProfile> EmployerProfiles => Set<EmployerProfile>();
         public DbSet<BusinessCategories> BusinessCategories => Set<BusinessCategories>();
         public DbSet<Hubs> Hubs => Set<Hubs>();
+        public DbSet<ShiftRoles> ShiftRoles => Set<ShiftRoles>();
+        public DbSet<Skills> Skills => Set<Skills>();
+        public DbSet<HourlyRates> HourlyRates => Set<HourlyRates>();
+        public DbSet<Shift> Shifts => Set<Shift>();
+        public DbSet<ShiftSkill> ShiftSkills => Set<ShiftSkill>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

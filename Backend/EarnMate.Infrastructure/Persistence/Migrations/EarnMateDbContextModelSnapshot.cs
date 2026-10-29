@@ -300,6 +300,229 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.HourlyRates", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsRecommended")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Amount")
+                        .IsUnique();
+
+                    b.ToTable("HourlyRates", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Amount = 300,
+                            IsRecommended = false
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Amount = 350,
+                            IsRecommended = true
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Amount = 400,
+                            IsRecommended = false
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Amount = 450,
+                            IsRecommended = false
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.Shift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomRoleName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("EmployerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("EscrowAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FloorStation")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("HourlyRateId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsUrgent")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("RadiusKm")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<int?>("ShiftRoleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentsNeeded")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployerUserId");
+
+                    b.HasIndex("HourlyRateId");
+
+                    b.HasIndex("ShiftRoleId");
+
+                    b.ToTable("Shift", (string)null);
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftRoles", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ShiftRoles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Barista & Floor Support"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Cashier & POS Billing"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Kitchen / Prep Assistant"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Weekend Rush Support"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Inventory & Stocking"
+                        });
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftSkill", b =>
+                {
+                    b.Property<int>("ShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ShiftId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("ShiftSkill", (string)null);
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.Skills", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Skills", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Barista Experience"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "eSewa / FonePay POS"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Punctual"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "English Fluency"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Food Safety Certificate"
+                        });
+                });
+
             modelBuilder.Entity("EarnMate.Domain.Entities.Student.Colleges", b =>
                 {
                     b.Property<int>("Id")
@@ -543,6 +766,41 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.Shift", b =>
+                {
+                    b.HasOne("EarnMate.Domain.Entities.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Shift.HourlyRates", null)
+                        .WithMany()
+                        .HasForeignKey("HourlyRateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Shift.ShiftRoles", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftRoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftSkill", b =>
+                {
+                    b.HasOne("EarnMate.Domain.Entities.Shift.Shift", null)
+                        .WithMany("Skills")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Shift.Skills", null)
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EarnMate.Domain.Entities.Student.StudentProfile", b =>
                 {
                     b.HasOne("EarnMate.Domain.Entities.Student.Colleges", null)
@@ -573,6 +831,11 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EarnMate.Domain.Entities.Auth.Role", b =>
                 {
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.Shift", b =>
+                {
+                    b.Navigation("Skills");
                 });
 #pragma warning restore 612, 618
         }

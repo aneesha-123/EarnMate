@@ -50,4 +50,25 @@ public class MasterDataController : ControllerBase
         var hubs = await _masterData.GetHubsAsync(cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(hubs));
     }
+
+    [HttpGet("shift-roles")]
+    public async Task<IActionResult> GetShiftRoles(CancellationToken cancellationToken)
+    {
+        var roles = await _masterData.GetShiftRolesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(roles));
+    }
+
+    [HttpGet("skills")]
+    public async Task<IActionResult> GetSkills(CancellationToken cancellationToken)
+    {
+        var skills = await _masterData.GetSkillsAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<LookupItem>>.Ok(skills));
+    }
+
+    [HttpGet("hourly-rates")]
+    public async Task<IActionResult> GetHourlyRates(CancellationToken cancellationToken)
+    {
+        var rates = await _masterData.GetHourlyRatesAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<HourlyRateItem>>.Ok(rates));
+    }
 }

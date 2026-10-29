@@ -46,4 +46,25 @@ public class MasterDataService : IMasterDataService
     {
         return _masterData.GetHubsAsync(cancellationToken);
     }
+
+    public Task<IReadOnlyList<LookupItem>> GetShiftRolesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return _masterData.GetShiftRolesAsync(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<LookupItem>> GetSkillsAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return _masterData.GetSkillsAsync(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<HourlyRateItem>> GetHourlyRatesAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return _masterData.GetHourlyRatesAsync(cancellationToken);
+    }
 }

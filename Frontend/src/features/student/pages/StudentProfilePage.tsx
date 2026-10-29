@@ -3,7 +3,7 @@ import { AppHeader } from '../../../Components/layout/AppHeader'
 import { getMyProfile } from '../../../services/studentService'
 import { readApiError } from '../../../services/authService'
 
-export function StudentHomePage() {
+export function StudentProfilePage() {
   const profileQuery = useQuery({
     queryKey: ['student-profile'],
     queryFn: getMyProfile,

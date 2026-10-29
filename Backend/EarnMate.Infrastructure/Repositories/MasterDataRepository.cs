@@ -75,5 +75,40 @@ namespace EarnMate.Infrastructure.Repositories
                 .Select(hub => new LookupItem { Id = hub.Id, Name = hub.Name })
                 .ToListAsync(cancellationToken);
         }
+
+        public async Task<IReadOnlyList<LookupItem>> GetShiftRolesAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            return await _Db
+                .ShiftRoles.OrderBy(role => role.Id)
+                .Select(role => new LookupItem { Id = role.Id, Name = role.Name })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<LookupItem>> GetSkillsAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            return await _Db
+                .Skills.OrderBy(skill => skill.Id)
+                .Select(skill => new LookupItem { Id = skill.Id, Name = skill.Name })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<HourlyRateItem>> GetHourlyRatesAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            return await _Db
+                .HourlyRates.OrderBy(rate => rate.Amount)
+                .Select(rate => new HourlyRateItem
+                {
+                    Id = rate.Id,
+                    Amount = rate.Amount,
+                    IsRecommended = rate.IsRecommended,
+                })
+                .ToListAsync(cancellationToken);
+        }
     }
 }

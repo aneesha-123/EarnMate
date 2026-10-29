@@ -12,5 +12,16 @@ export const apiRoutes = {
     hubs:'/api/v1/hubs',
     students:{
         me:'/api/v1/students/me'
-    }
+    },
+    employer:{
+        me:'/api/v1/employer/me'
+    },
+    shifts: {
+    list: '/api/v1/shifts',
+    one: (id: number) => `/api/v1/shifts/${id}`,
+    publish: (id: number) => `/api/v1/shifts/${id}/publish`,
+    },
+    shiftRoles: '/api/v1/shift-roles',
+    skills: '/api/v1/skills',
+    hourlyRates: '/api/v1/hourly-rates'
 } as const

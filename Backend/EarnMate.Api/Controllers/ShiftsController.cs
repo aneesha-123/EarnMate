@@ -1,0 +1,103 @@
+using System.Security.Claims;
+using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Shifts;
+using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EarnMate.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/shifts")]
+[Authorize(Roles = "Employer")]
+public class ShiftsController : ControllerBase
+{
+    private readonly IShiftService _shifts;
+    private readonly IValidator<SaveShiftRequest> _validator;
+
+    public ShiftsController(IShiftService shifts, IValidator<SaveShiftRequest> validator)
+    {
+        _shifts = shifts;
+        _validator = validator;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SaveDraft(
+        SaveShiftRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<ShiftResponse>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<ShiftResponse>.Fail("Login is required."));
+        }
+
+        var result = await _shifts.SaveDraftAsync(employerUserId, request, cancellationToken);
+        if (!result.Succeeded || result.Data is null)
+        {
+            return BadRequest(
+                ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift could not be saved.")
+            );
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<ShiftResponse>.Ok(result.Data, "Draft saved")
+        );
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<ShiftResponse>.Fail("Login is required."));
+        }
+
+        var shift = await _shifts.GetAsync(employerUserId, id, cancellationToken);
+        if (shift is null)
+        {
+            return NotFound(ApiResponse<ShiftResponse>.Fail("Shift was not found."));
+        }
+
+        return Ok(ApiResponse<ShiftResponse>.Ok(shift));
+    }
+
+    [HttpPost("{id:int}/publish")]
+    public async Task<IActionResult> Publish(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<ShiftResponse>.Fail("Login is required."));
+        }
+
+        var result = await _shifts.PublishAsync(employerUserId, id, cancellationToken);
+        if (result.NotFound)
+        {
+            return NotFound(
+                ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift was not found.")
+            );
+        }
+
+        if (!result.Succeeded || result.Data is null)
+        {
+            return BadRequest(
+                ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift could not be published.")
+            );
+        }
+
+        return Ok(ApiResponse<ShiftResponse>.Ok(result.Data, "Shift published"));
+    }
+}

@@ -13,4 +13,11 @@ public interface IMasterDataService
         CancellationToken cancellationToken = default
     );
     Task<IReadOnlyList<LookupItem>> GetHubsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<LookupItem>> GetShiftRolesAsync(
+        CancellationToken cancellationToken = default
+    );
+    Task<IReadOnlyList<LookupItem>> GetSkillsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<HourlyRateItem>> GetHourlyRatesAsync(
+        CancellationToken cancellationToken = default
+    );
 }

@@ -1,0 +1,29 @@
+using EarnMate.Application.Models.DTO;
+using EarnMate.Domain.Entities.Shift;
+
+namespace EarnMate.Application.Contracts;
+
+public interface IShiftRepository : IRepository<Shift>
+{
+    Task<bool> EmployerExistsAsync(
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    );
+    Task<bool> ShiftRoleExistsAsync(int roleId, CancellationToken cancellationToken = default);
+    Task<bool> HourlyRateExistsAsync(int rateId, CancellationToken cancellationToken = default);
+    Task<bool> SkillsExistAsync(
+        IReadOnlyCollection<int> skillIds,
+        CancellationToken cancellationToken = default
+    );
+    Task<Shift?> FindForEmployerAsync(
+        int shiftId,
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    );
+    Task<int> GetHourlyRateAmountAsync(int rateId, CancellationToken cancellationToken = default);
+    Task<ShiftResponse?> GetForEmployerAsync(
+        int shiftId,
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    );
+}
