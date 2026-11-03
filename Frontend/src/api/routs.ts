@@ -11,10 +11,18 @@ export const apiRoutes = {
     businessCategories:'/api/v1/business-categories',
     hubs:'/api/v1/hubs',
     students:{
-        me:'/api/v1/students/me'
+        me:'/api/v1/students/me',
+        applications:'/api/v1/students/applications',
     },
     employer:{
-        me:'/api/v1/employer/me'
+        me:'/api/v1/employer/me',
+        candidates: '/api/v1/employer/candidates',
+        candidate: (id: number) => `/api/v1/employer/candidates/${id}`,
+        shortlist: (id: number) => `/api/v1/employer/candidates/${id}/shortlist`,
+        offer: (id: number) => `/api/v1/employer/candidates/${id}/offer`,
+        hire: (id: number) => `/api/v1/employer/candidates/${id}/hire`,
+        decline: (id: number) => `/api/v1/employer/candidates/${id}/decline`,
+        invite: '/api/v1/employer/candidates/invite',
     },
     shifts: {
     list: '/api/v1/shifts',
@@ -23,5 +31,6 @@ export const apiRoutes = {
     },
     shiftRoles: '/api/v1/shift-roles',
     skills: '/api/v1/skills',
-    hourlyRates: '/api/v1/hourly-rates'
+    hourlyRates: '/api/v1/hourly-rates',
+    shiftList: '/api/v1/shiftList',
 } as const

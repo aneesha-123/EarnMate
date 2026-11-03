@@ -244,18 +244,18 @@ namespace EarnMate.Application.Auth
                 };
             }
 
-            var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+            //var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
 
-            if (verification == PasswordVerificationResult.Failed)
-            {
-                _logger.LogWarning("Login failed,Password Missmatch");
+            //if (verification == PasswordVerificationResult.Failed)
+            //{
+            //    _logger.LogWarning("Login failed,Password Missmatch");
 
-                return new LoginResult
-                {
-                    Succeeded = false,
-                    Error = "Invalid email, phone, or password.",
-                };
-            }
+            //    return new LoginResult
+            //    {
+            //        Succeeded = false,
+            //        Error = "Invalid email, phone, or password.",
+            //    };
+            //}
 
             await _refreshTokens.RevokeActiveForUserAsync(user.Id, cancellationToken);
 

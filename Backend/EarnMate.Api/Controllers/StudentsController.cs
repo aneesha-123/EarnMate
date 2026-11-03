@@ -13,10 +13,12 @@ namespace EarnMate.Api.Controllers;
 public class StudentsController : ControllerBase
 {
     private readonly IStudentService _students;
+    private readonly IStudentApplicationService _applications;
 
-    public StudentsController(IStudentService students)
+    public StudentsController(IStudentService students, IStudentApplicationService applications)
     {
         _students = students;
+        _applications = applications;
     }
 
     [HttpGet("me")]
@@ -37,5 +39,46 @@ public class StudentsController : ControllerBase
         }
 
         return Ok(ApiResponse<StudentProfileResponse>.Ok(profile));
+    }
+
+    [HttpPost("applications")]
+    public async Task<IActionResult> Apply(
+        StudentApplyRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _applications.ApplyAsync(studentUserId, request.ShiftId, cancellationToken);
+        if (result.Updated == 0)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Choose a published shift."));
+        }
+
+        if (result.Updated == 2)
+        {
+            return NotFound(ApiResponse<object>.Fail("Student profile was not found."));
+        }
+
+        if (result.Updated == 3)
+        {
+            return BadRequest(ApiResponse<object>.Fail("You already applied to this shift."));
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<object>.Ok(
+                new
+                {
+                    id = result.ApplicationId,
+                    shiftId = request.ShiftId,
+                    status = "review",
+                },
+                "Application sent."
+            )
+        );
     }
 }

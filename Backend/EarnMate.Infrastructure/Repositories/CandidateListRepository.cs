@@ -1,0 +1,234 @@
+using EarnMate.Application.Contracts;
+using EarnMate.Application.Models.DTO;
+using EarnMate.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EarnMate.Infrastructure.Repositories;
+
+public class CandidateListRepository : ICandidateListRepository
+{
+    private readonly EarnMateDbContext _db;
+
+    public CandidateListRepository(EarnMateDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<CandidateListResult> ListForEmployerAsync(
+        int employerUserId,
+        CandidateListQuery query,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateListRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateList
+                    @EmployerUserId = {employerUserId},
+                    @Status = {query.Status},
+                    @Keyword = {query.Keyword},
+                    @CollegeId = {query.CollegeId},
+                    @Page = {query.Page},
+                    @PageSize = {query.PageSize}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return new CandidateListResult
+        {
+            TotalCount = rows.FirstOrDefault()?.TotalCount ?? 0,
+            Items = rows
+                .Select(row => new CandidateListItem
+                {
+                    Id = row.Id,
+                    StudentUserId = row.StudentUserId,
+                    FullName = row.FullName,
+                    CollegeId = row.CollegeId,
+                    CollegeName = row.CollegeName,
+                    CourseName = row.CourseName,
+                    SemesterName = row.SemesterName,
+                    RoleName = row.RoleName,
+                    StartsAt = row.StartsAt,
+                    EndsAt = row.EndsAt,
+                    HourlyRateAmount = row.HourlyRateAmount,
+                    Note = row.Note,
+                    SkillNames = row.SkillNames ?? string.Empty,
+                    StatusName = row.StatusName,
+                    AppliedAt = row.AppliedAt,
+                    ShiftId = row.ShiftId,
+                })
+                .ToList(),
+        };
+    }
+
+    public async Task<CandidateDetail?> GetForEmployerAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateDetailRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateDetail
+                    @EmployerUserId = {employerUserId},
+                    @ApplicationId = {applicationId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var row = rows.FirstOrDefault();
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new CandidateDetail
+        {
+            Id = row.Id,
+            StudentUserId = row.StudentUserId,
+            FullName = row.FullName,
+            CollegeId = row.CollegeId,
+            CollegeName = row.CollegeName,
+            CourseName = row.CourseName,
+            SemesterName = row.SemesterName,
+            RoleName = row.RoleName,
+            FloorStation = row.FloorStation,
+            StartsAt = row.StartsAt,
+            EndsAt = row.EndsAt,
+            HourlyRateAmount = row.HourlyRateAmount,
+            EscrowAmount = row.EscrowAmount,
+            RadiusKm = row.RadiusKm,
+            Note = row.Note,
+            SkillNames = row.SkillNames ?? string.Empty,
+            StatusName = row.StatusName,
+            AppliedAt = row.AppliedAt,
+            ShiftId = row.ShiftId,
+            BusinessName = row.BusinessName,
+            HubName = row.HubName,
+        };
+    }
+
+    public async Task<bool> ShortlistAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateUpdateRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateShortlist
+                    @EmployerUserId = {employerUserId},
+                    @ApplicationId = {applicationId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault()?.Updated == 1;
+    }
+
+    public async Task<int> OfferAsync(
+        int employerUserId,
+        int applicationId,
+        int shiftId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateUpdateRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateOffer
+                    @EmployerUserId = {employerUserId},
+                    @ApplicationId = {applicationId},
+                    @ShiftId = {shiftId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault()?.Updated ?? 0;
+    }
+
+    public async Task<CandidateHireResult> HireAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateHireRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateHire
+                    @EmployerUserId = {employerUserId},
+                    @ApplicationId = {applicationId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var row = rows.FirstOrDefault();
+        return new CandidateHireResult
+        {
+            Updated = row?.Updated ?? 0,
+            EscrowAmount = row?.EscrowAmount,
+        };
+    }
+
+    public async Task<int> DeclineAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateUpdateRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateDecline
+                    @EmployerUserId = {employerUserId},
+                    @ApplicationId = {applicationId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault()?.Updated ?? 0;
+    }
+
+    public async Task<CandidateInviteResult> InviteAsync(
+        int employerUserId,
+        int studentUserId,
+        int shiftId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db
+            .Set<CandidateInviteRow>()
+            .FromSqlInterpolated(
+                $"""
+                EXEC dbo.CandidateInvite
+                    @EmployerUserId = {employerUserId},
+                    @StudentUserId = {studentUserId},
+                    @ShiftId = {shiftId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var row = rows.FirstOrDefault();
+        return new CandidateInviteResult
+        {
+            Updated = row?.Updated ?? 0,
+            ApplicationId = row?.ApplicationId,
+        };
+    }
+}

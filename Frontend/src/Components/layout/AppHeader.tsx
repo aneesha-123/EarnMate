@@ -159,10 +159,10 @@ export function AppHeader({
 
         <nav className="hidden items-center gap-5 font-sans text-sm font-medium text-slate-500 lg:flex">
           {studentNav.map((item) =>
-            item === 'Profile' ? (
+            item === 'Search jobs' || item === 'Profile' ? (
               <NavLink
                 key={item}
-                to="/studentProfile"
+                to={item === 'Search jobs' ? '/student/jobs' : '/studentProfile'}
                 className={({ isActive }) =>
                   `cursor-pointer ${isActive ? 'text-brand-600' : 'hover:text-slate-700'}`
                 }

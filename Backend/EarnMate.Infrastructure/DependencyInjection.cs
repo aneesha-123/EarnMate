@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using EarnMate.Application.Auth;
+using EarnMate.Application.Candidates;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Employers;
 using EarnMate.Application.MasterData;
@@ -44,6 +45,12 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IEmployerService, EmployerService>();
             services.AddScoped<IShiftRepository, ShiftRepository>();
             services.AddScoped<IShiftService, ShiftService>();
+            services.AddScoped<IShiftListRepository, ShiftListRepository>();
+            services.AddScoped<IShiftListService, ShiftListService>();
+            services.AddScoped<ICandidateListRepository, CandidateListRepository>();
+            services.AddScoped<ICandidateListService, CandidateListService>();
+            services.AddScoped<IStudentApplicationRepository, StudentApplicationRepository>();
+            services.AddScoped<IStudentApplicationService, StudentApplicationService>();
             services.AddScoped<IValidator<SaveShiftRequest>, SaveShiftRequestValidator>();
             return services;
         }

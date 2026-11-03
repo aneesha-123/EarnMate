@@ -26,3 +26,19 @@ export async function getMyProfile(): Promise<StudentProfile> {
 
   return response.data.data
 }
+
+export type StudentApplication = {
+  id: number
+  shiftId: number
+  status: string
+}
+
+export async function applyToShift(shiftId: number): Promise<StudentApplication> {
+  const response = await apiClient.post<ApiResponse<StudentApplication>>(apiRoutes.students.applications, { shiftId })
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'Application could not be sent.')
+  }
+
+  return response.data.data
+}

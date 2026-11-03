@@ -74,3 +74,43 @@ export function publishShift(id: number) {
     'Shift could not be published.',
   )
 }
+
+export type ShiftListItem = {
+  id: number
+  roleName: string | null
+  businessName: string
+  hubName: string
+  categoryName: string
+  floorStation: string
+  startsAt: string
+  endsAt: string
+  isUrgent: boolean
+  hourlyRateAmount: number
+  radiusKm: number
+  escrowAmount: number | null
+  skillNames: string
+  hasApplied: boolean
+}
+
+export type ShiftListResult = {
+  totalCount: number
+  items: ShiftListItem[]
+}
+
+export type ShiftListParams = {
+  keyword?: string
+  hubId?: number
+  businessCategoryId?: number
+  minRate?: number
+  maxRate?: number
+  window?: string
+  page: number
+  pageSize: number
+}
+
+export function getShiftList(params: ShiftListParams) {
+  return readData(
+    apiClient.get<ApiResponse<ShiftListResult>>(apiRoutes.shiftList, { params }),
+    'Shifts could not be loaded.',
+  )
+}

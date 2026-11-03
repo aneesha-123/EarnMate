@@ -1,0 +1,246 @@
+using System.Security.Claims;
+using EarnMate.Application.Candidates;
+using EarnMate.Application.Models;
+using EarnMate.Application.Models.DTO;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EarnMate.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/employer/candidates")]
+[Authorize(Roles = "Employer")]
+public class CandidateListController : ControllerBase
+{
+    private readonly ICandidateListService _candidates;
+
+    public CandidateListController(ICandidateListService candidates)
+    {
+        _candidates = candidates;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] string? status,
+        [FromQuery] string? keyword,
+        [FromQuery] int? collegeId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 5,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<CandidateListResult>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.ListAsync(
+            employerUserId,
+            new CandidateListQuery
+            {
+                Status = status,
+                Keyword = keyword,
+                CollegeId = collegeId,
+                Page = page,
+                PageSize = pageSize,
+            },
+            cancellationToken
+        );
+
+        return Ok(ApiResponse<CandidateListResult>.Ok(result));
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<CandidateDetail>.Fail("Login is required."));
+        }
+
+        var candidate = await _candidates.GetAsync(employerUserId, id, cancellationToken);
+        if (candidate is null)
+        {
+            return NotFound(ApiResponse<CandidateDetail>.Fail("Candidate was not found."));
+        }
+
+        return Ok(ApiResponse<CandidateDetail>.Ok(candidate));
+    }
+
+    [HttpPost("{id:int}/shortlist")]
+    public async Task<IActionResult> Shortlist(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var updated = await _candidates.ShortlistAsync(employerUserId, id, cancellationToken);
+        if (!updated)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        return Ok(ApiResponse<object>.Ok(new { id, status = "shortlisted" }, "Candidate shortlisted."));
+    }
+
+    [HttpPost("{id:int}/offer")]
+    public async Task<IActionResult> Offer(
+        int id,
+        CandidateOfferRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.OfferAsync(
+            employerUserId,
+            id,
+            request.ShiftId,
+            cancellationToken
+        );
+
+        if (result == 0)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        if (result == 2)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Choose a published shift you own."));
+        }
+
+        if (result == 3)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("This candidate can no longer be offered a shift.")
+            );
+        }
+
+        return Ok(
+            ApiResponse<object>.Ok(
+                new
+                {
+                    id,
+                    shiftId = request.ShiftId,
+                    status = "offered",
+                },
+                "Shift offer sent."
+            )
+        );
+    }
+
+    [HttpPost("{id:int}/hire")]
+    public async Task<IActionResult> Hire(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.HireAsync(employerUserId, id, cancellationToken);
+        if (result.Updated == 0)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        if (result.Updated == 2)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("Send a shift offer before placing the wage in escrow.")
+            );
+        }
+
+        if (result.Updated == 3)
+        {
+            return BadRequest(ApiResponse<object>.Fail("This shift already has enough students."));
+        }
+
+        return Ok(
+            ApiResponse<object>.Ok(
+                new
+                {
+                    id,
+                    status = "hired",
+                    escrowAmount = result.EscrowAmount,
+                },
+                "Wage placed in escrow."
+            )
+        );
+    }
+
+    [HttpPost("{id:int}/decline")]
+    public async Task<IActionResult> Decline(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.DeclineAsync(employerUserId, id, cancellationToken);
+        if (result == 0)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        if (result == 2)
+        {
+            return BadRequest(ApiResponse<object>.Fail("A hired candidate stays on the shift."));
+        }
+
+        return Ok(ApiResponse<object>.Ok(new { id, status = "declined" }, "Candidate declined."));
+    }
+
+    [HttpPost("invite")]
+    public async Task<IActionResult> Invite(
+        CandidateInviteRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.InviteAsync(
+            employerUserId,
+            request.StudentUserId,
+            request.ShiftId,
+            cancellationToken
+        );
+
+        if (result.Updated == 0)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Choose a published shift you own."));
+        }
+
+        if (result.Updated == 2)
+        {
+            return NotFound(ApiResponse<object>.Fail("Student was not found."));
+        }
+
+        if (result.Updated == 3)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("This student already has an application for that shift.")
+            );
+        }
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<object>.Ok(
+                new
+                {
+                    id = result.ApplicationId,
+                    studentUserId = request.StudentUserId,
+                    shiftId = request.ShiftId,
+                    status = "offered",
+                },
+                "Shift invite sent."
+            )
+        );
+    }
+}
