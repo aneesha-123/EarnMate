@@ -25,4 +25,42 @@ public class StudentApplicationService : IStudentApplicationService
 
         return _applications.ApplyAsync(studentUserId, shiftId, cancellationToken);
     }
+
+    public Task<StudentApplicationListResult> ListAsync(
+        int studentUserId,
+        StudentApplicationListQuery query,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize is < 1 or > 50 ? 5 : query.PageSize;
+
+        return _applications.ListForStudentAsync(
+            studentUserId,
+            new StudentApplicationListQuery
+            {
+                Status = string.IsNullOrWhiteSpace(query.Status)
+                    ? null
+                    : query.Status.Trim().ToLowerInvariant(),
+                Keyword = string.IsNullOrWhiteSpace(query.Keyword) ? null : query.Keyword.Trim(),
+                Page = page,
+                PageSize = pageSize,
+            },
+            cancellationToken
+        );
+    }
+
+    public Task<int> OfferAcceptAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (applicationId <= 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        return _applications.OfferAcceptAsync(studentUserId, applicationId, cancellationToken);
+    }
 }

@@ -13,17 +13,26 @@ public class AuthController : ControllerBase
     private readonly IAuthService _auth;
     private readonly IValidator<RegisterRequest> _validator;
     private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IValidator<ForgotPasswordRequest> _forgotPasswordValidator;
+    private readonly IValidator<VerifyResetCodeRequest> _verifyResetCodeValidator;
+    private readonly IValidator<ResetPasswordRequest> _resetPasswordValidator;
     private readonly JwtTokenGenerator _tokens;
 
     public AuthController(
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
+        IValidator<ForgotPasswordRequest> forgotPasswordValidator,
+        IValidator<VerifyResetCodeRequest> verifyResetCodeValidator,
+        IValidator<ResetPasswordRequest> resetPasswordValidator,
         IAuthService auth,
         JwtTokenGenerator tokens
     )
     {
         _validator = validator;
         _loginValidator = loginValidator;
+        _forgotPasswordValidator = forgotPasswordValidator;
+        _verifyResetCodeValidator = verifyResetCodeValidator;
+        _resetPasswordValidator = resetPasswordValidator;
         _auth = auth;
         _tokens = tokens;
     }
@@ -139,5 +148,95 @@ public class AuthController : ControllerBase
     {
         await _auth.LogoutAsync(request.RefreshToken, cancellationToken);
         return Ok(ApiResponse<object>.Ok(new { }, "Logged out"));
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(
+        ForgotPasswordRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _forgotPasswordValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        await _auth.ForgotPasswordAsync(request.Contact, cancellationToken);
+        return Ok(
+            ApiResponse<object>.Ok(
+                new { },
+                "If an account exists, a reset code was sent. Check the API log in local development."
+            )
+        );
+    }
+
+    [HttpPost("verify-reset-code")]
+    public async Task<IActionResult> VerifyResetCode(
+        VerifyResetCodeRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _verifyResetCodeValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        var result = await _auth.VerifyResetCodeAsync(
+            request.Contact,
+            request.Code,
+            cancellationToken
+        );
+        if (!result.Succeeded || result.ResetToken is null)
+        {
+            return BadRequest(ApiResponse<object>.Fail(result.Error ?? "Invalid or expired code."));
+        }
+
+        return Ok(ApiResponse<object>.Ok(new { resetToken = result.ResetToken }, "Code verified."));
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _resetPasswordValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        var result = await _auth.ResetPasswordAsync(
+            request.ResetToken,
+            request.Password,
+            cancellationToken
+        );
+        if (!result.Succeeded)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(result.Error ?? "Password could not be reset.")
+            );
+        }
+
+        return Ok(
+            ApiResponse<object>.Ok(new { }, "Password updated. Sign in with the new password.")
+        );
     }
 }

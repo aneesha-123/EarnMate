@@ -41,5 +41,22 @@ namespace EarnMate.Application.Auth
         );
 
         Task LogoutAsync(string plainRefreshToken, CancellationToken cancellationToken = default);
+
+        Task<PasswordResetResult> ForgotPasswordAsync(
+            string contact,
+            CancellationToken cancellationToken = default
+        );
+
+        Task<PasswordResetResult> VerifyResetCodeAsync(
+            string contact,
+            string code,
+            CancellationToken cancellationToken = default
+        );
+
+        Task<PasswordResetResult> ResetPasswordAsync(
+            string resetToken,
+            string password,
+            CancellationToken cancellationToken = default
+        );
     }
 }

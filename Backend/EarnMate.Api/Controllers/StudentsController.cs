@@ -41,6 +41,74 @@ public class StudentsController : ControllerBase
         return Ok(ApiResponse<StudentProfileResponse>.Ok(profile));
     }
 
+    [HttpGet("applications")]
+    public async Task<IActionResult> ListApplications(
+        [FromQuery] string? status,
+        [FromQuery] string? keyword,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 5,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<StudentApplicationListResult>.Fail("Login is required.")
+            );
+        }
+
+        var result = await _applications.ListAsync(
+            studentUserId,
+            new StudentApplicationListQuery
+            {
+                Status = status,
+                Keyword = keyword,
+                Page = page,
+                PageSize = pageSize,
+            },
+            cancellationToken
+        );
+
+        return Ok(ApiResponse<StudentApplicationListResult>.Ok(result));
+    }
+
+    [HttpPost("applications/{id:int}/accept")]
+    public async Task<IActionResult> OfferAccept(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _applications.OfferAcceptAsync(studentUserId, id, cancellationToken);
+        if (result == 0)
+        {
+            return NotFound(ApiResponse<object>.Fail("Application was not found."));
+        }
+
+        if (result == 2)
+        {
+            return BadRequest(ApiResponse<object>.Fail("Only an offered shift can be accepted."));
+        }
+
+        if (result == 3)
+        {
+            return BadRequest(ApiResponse<object>.Fail("This offer was already accepted."));
+        }
+
+        return Ok(
+            ApiResponse<object>.Ok(
+                new
+                {
+                    id,
+                    status = "offered",
+                    accepted = true,
+                },
+                "Offer accepted."
+            )
+        );
+    }
+
     [HttpPost("applications")]
     public async Task<IActionResult> Apply(
         StudentApplyRequest request,
@@ -52,7 +120,11 @@ public class StudentsController : ControllerBase
             return Unauthorized(ApiResponse<object>.Fail("Login is required."));
         }
 
-        var result = await _applications.ApplyAsync(studentUserId, request.ShiftId, cancellationToken);
+        var result = await _applications.ApplyAsync(
+            studentUserId,
+            request.ShiftId,
+            cancellationToken
+        );
         if (result.Updated == 0)
         {
             return BadRequest(ApiResponse<object>.Fail("Choose a published shift."));

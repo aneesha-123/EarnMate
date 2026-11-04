@@ -23,6 +23,7 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<Courses> Courses => Set<Courses>();
         public DbSet<Semesters> Semesters => Set<Semesters>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+        public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
         public DbSet<EmployerProfile> EmployerProfiles => Set<EmployerProfile>();
         public DbSet<BusinessCategories> BusinessCategories => Set<BusinessCategories>();
         public DbSet<Hubs> Hubs => Set<Hubs>();

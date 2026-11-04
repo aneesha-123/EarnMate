@@ -115,6 +115,39 @@ export async function logout() {
   await apiClient.post(apiRoutes.auth.logout, { refreshToken })
 }
 
+export async function forgotPassword(contact: string) {
+  const response = await apiClient.post<ApiResponse<object>>(apiRoutes.auth.forgotPassword, {
+    contact,
+  })
+  if (!response.data.success) {
+    throw new Error(response.data.message || 'Reset code could not be sent.')
+  }
+  return response.data.message
+}
+
+export async function verifyResetCode(contact: string, code: string): Promise<string> {
+  const response = await apiClient.post<ApiResponse<{ resetToken: string }>>(
+    apiRoutes.auth.verifyResetCode,
+    { contact, code },
+  )
+  if (!response.data.success || !response.data.data?.resetToken) {
+    throw new Error(response.data.message || 'Invalid or expired code.')
+  }
+  return response.data.data.resetToken
+}
+
+export async function resetPassword(resetToken: string, password: string, confirmPassword: string) {
+  const response = await apiClient.post<ApiResponse<object>>(apiRoutes.auth.resetPassword, {
+    resetToken,
+    password,
+    confirmPassword,
+  })
+  if (!response.data.success) {
+    throw new Error(response.data.message || 'Password could not be reset.')
+  }
+  return response.data.message
+}
+
 export function readApiError(error: unknown) {
   if (!isAxiosError(error)) {
     if (error instanceof Error) return error.message

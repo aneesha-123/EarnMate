@@ -20,8 +20,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateListRow>()
+        var rows = await _db.Set<CandidateListRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateList
@@ -39,8 +38,7 @@ public class CandidateListRepository : ICandidateListRepository
         return new CandidateListResult
         {
             TotalCount = rows.FirstOrDefault()?.TotalCount ?? 0,
-            Items = rows
-                .Select(row => new CandidateListItem
+            Items = rows.Select(row => new CandidateListItem
                 {
                     Id = row.Id,
                     StudentUserId = row.StudentUserId,
@@ -69,8 +67,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateDetailRow>()
+        var rows = await _db.Set<CandidateDetailRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateDetail
@@ -119,8 +116,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateUpdateRow>()
+        var rows = await _db.Set<CandidateUpdateRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateShortlist
@@ -141,8 +137,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateUpdateRow>()
+        var rows = await _db.Set<CandidateUpdateRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateOffer
@@ -163,8 +158,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateHireRow>()
+        var rows = await _db.Set<CandidateHireRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateHire
@@ -189,8 +183,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateUpdateRow>()
+        var rows = await _db.Set<CandidateUpdateRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateDecline
@@ -211,8 +204,7 @@ public class CandidateListRepository : ICandidateListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<CandidateInviteRow>()
+        var rows = await _db.Set<CandidateInviteRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.CandidateInvite

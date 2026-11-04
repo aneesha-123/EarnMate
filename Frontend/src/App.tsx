@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { LoginPage } from './features/auth/pages/LoginPage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
+import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
 import { StudentProfilePage } from './features/student/pages/StudentProfilePage'
 import { SearchJobsPage } from './features/student/pages/SearchJobsPage'
+import { StudentApplicationsPage } from './features/student/pages/StudentApplicationsPage'
 import { EmployerLayout } from './features/employer/pages/EmployerLayout'
 import { EmployerProfilePage } from './features/employer/pages/EmployerProfilePage'
 import { EmployerSectionPage } from './features/employer/pages/EmployerSectionPage'
@@ -20,9 +22,11 @@ export default function App() {
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<RequireAuth />}>
         <Route path="/studentProfile" element={<StudentProfilePage />} />
         <Route path="/student/jobs" element={<SearchJobsPage />} />
+        <Route path="/student/applications" element={<StudentApplicationsPage />} />
         <Route element={<EmployerLayout />}>
           <Route path="/employerProfile" element={<EmployerProfilePage />} />
           <Route path="/employer/dashboard" element={<EmployerSectionPage title="Dashboard" />} />

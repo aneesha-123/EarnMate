@@ -19,8 +19,7 @@ public class ShiftListRepository : IShiftListRepository
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db
-            .Set<ShiftListRow>()
+        var rows = await _db.Set<ShiftListRow>()
             .FromSqlInterpolated(
                 $"""
                 EXEC dbo.ShiftList
@@ -41,8 +40,7 @@ public class ShiftListRepository : IShiftListRepository
         return new ShiftListResult
         {
             TotalCount = rows.FirstOrDefault()?.TotalCount ?? 0,
-            Items = rows
-                .Select(row => new ShiftListItem
+            Items = rows.Select(row => new ShiftListItem
                 {
                     Id = row.Id,
                     RoleName = row.RoleName,

@@ -81,7 +81,9 @@ public class CandidateListController : ControllerBase
             return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
         }
 
-        return Ok(ApiResponse<object>.Ok(new { id, status = "shortlisted" }, "Candidate shortlisted."));
+        return Ok(
+            ApiResponse<object>.Ok(new { id, status = "shortlisted" }, "Candidate shortlisted.")
+        );
     }
 
     [HttpPost("{id:int}/offer")]

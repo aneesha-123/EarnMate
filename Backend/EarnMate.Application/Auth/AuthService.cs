@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Security.Cryptography;
 using AutoMapper;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models;
@@ -21,6 +17,8 @@ namespace EarnMate.Application.Auth
         private readonly IStudentProfileRepository _profiles;
         private readonly IEmployerProfileRepository _employers;
         private readonly IRefreshTokenRepository _refreshTokens;
+        private readonly IPasswordResetRepository _passwordResets;
+        private readonly IPasswordResetNotifier _passwordResetNotifier;
         private readonly PasswordHasher<User> _hasher = new();
         private readonly ILogger<AuthService> _logger;
         private readonly IMapper _mapper;
@@ -30,6 +28,8 @@ namespace EarnMate.Application.Auth
             IStudentProfileRepository studentProfile,
             IEmployerProfileRepository employerProfile,
             IRefreshTokenRepository refreshTokens,
+            IPasswordResetRepository passwordResets,
+            IPasswordResetNotifier passwordResetNotifier,
             ILogger<AuthService> logger,
             IMapper mapper
         )
@@ -40,6 +40,8 @@ namespace EarnMate.Application.Auth
             _profiles = studentProfile;
             _employers = employerProfile;
             _refreshTokens = refreshTokens;
+            _passwordResets = passwordResets;
+            _passwordResetNotifier = passwordResetNotifier;
         }
 
         public async Task<RegisterResult> RegisterAsync(
@@ -339,6 +341,161 @@ namespace EarnMate.Application.Auth
             await _refreshTokens.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Logout succeeded. UserId {UserId}", existing.UserId);
+        }
+
+        public async Task<PasswordResetResult> ForgotPasswordAsync(
+            string contact,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var normalized = contact.Trim();
+            var user = await FindByContactAsync(normalized, cancellationToken);
+
+            if (user is not null && user.IsActive)
+            {
+                await _passwordResets.InvalidateActiveForUserAsync(user.Id, cancellationToken);
+
+                var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+                await _passwordResets.AddAsync(
+                    new PasswordReset
+                    {
+                        UserId = user.Id,
+                        CodeHash = RefreshTokenFactory.Hash(code),
+                        ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                        CreateAt = DateTime.UtcNow,
+                    },
+                    cancellationToken
+                );
+                await _passwordResets.SaveChangesAsync(cancellationToken);
+                await _passwordResetNotifier.NotifyAsync(normalized, code, cancellationToken);
+                _logger.LogInformation("Password reset requested. UserId {UserId}", user.Id);
+            }
+            else
+            {
+                _logger.LogWarning("Password reset requested for unknown or inactive contact.");
+            }
+
+            return new PasswordResetResult { Succeeded = true };
+        }
+
+        public async Task<PasswordResetResult> VerifyResetCodeAsync(
+            string contact,
+            string code,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var user = await FindByContactAsync(contact.Trim(), cancellationToken);
+            if (user is null || !user.IsActive)
+            {
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid or expired code.",
+                };
+            }
+
+            var reset = await _passwordResets.GetLatestActiveForUserAsync(
+                user.Id,
+                cancellationToken
+            );
+            if (reset is null)
+            {
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid or expired code.",
+                };
+            }
+
+            if (reset.AttemptCount >= 5)
+            {
+                reset.UsedAt = DateTime.UtcNow;
+                await _passwordResets.SaveChangesAsync(cancellationToken);
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Too many attempts. Request a new code.",
+                };
+            }
+
+            reset.AttemptCount += 1;
+            if (
+                !string.Equals(
+                    reset.CodeHash,
+                    RefreshTokenFactory.Hash(code.Trim()),
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                await _passwordResets.SaveChangesAsync(cancellationToken);
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid or expired code.",
+                };
+            }
+
+            var plainToken = RefreshTokenFactory.CreatePlainToken();
+            reset.CodeVerified = true;
+            reset.ResetTokenHash = RefreshTokenFactory.Hash(plainToken);
+            reset.ExpiresAt = DateTime.UtcNow.AddMinutes(15);
+            await _passwordResets.SaveChangesAsync(cancellationToken);
+
+            return new PasswordResetResult { Succeeded = true, ResetToken = plainToken };
+        }
+
+        public async Task<PasswordResetResult> ResetPasswordAsync(
+            string resetToken,
+            string password,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var reset = await _passwordResets.GetByResetTokenHashAsync(
+                RefreshTokenFactory.Hash(resetToken),
+                cancellationToken
+            );
+            if (reset is null)
+            {
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid or expired reset token.",
+                };
+            }
+
+            var user = await _user.GetByIdAsync(reset.UserId, cancellationToken);
+            if (user is null || !user.IsActive)
+            {
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Invalid or expired reset token.",
+                };
+            }
+
+            user.PasswordHash = _hasher.HashPassword(user, password);
+            user.UpdatedAt = DateTime.UtcNow;
+            reset.UsedAt = DateTime.UtcNow;
+
+            await _passwordResets.SaveChangesAsync(cancellationToken);
+            await _refreshTokens.RevokeActiveForUserAsync(user.Id, cancellationToken);
+            await _refreshTokens.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Password reset completed. UserId {UserId}", user.Id);
+            return new PasswordResetResult { Succeeded = true };
+        }
+
+        private async Task<User?> FindByContactAsync(
+            string contact,
+            CancellationToken cancellationToken
+        )
+        {
+            if (contact.Contains('@'))
+            {
+                return await _user.GetByEmailAsync(contact, cancellationToken);
+            }
+
+            return await _user.GetByPhoneAsync(contact, cancellationToken);
         }
 
         private RegisterResult Registered(int userId)

@@ -4,6 +4,9 @@ export const apiRoutes = {
         register:'/api/v1/auth/register',
         refresh:'/api/v1/auth/refresh',
         logout:'/api/v1/auth/logout',
+        forgotPassword:'/api/v1/auth/forgot-password',
+        verifyResetCode:'/api/v1/auth/verify-reset-code',
+        resetPassword:'/api/v1/auth/reset-password',
     },
     colleges:'/api/v1/colleges',
     courses:'/api/v1/courses',
@@ -13,6 +16,7 @@ export const apiRoutes = {
     students:{
         me:'/api/v1/students/me',
         applications:'/api/v1/students/applications',
+        acceptApplication: (id: number) => `/api/v1/students/applications/${id}/accept`,
     },
     employer:{
         me:'/api/v1/employer/me',

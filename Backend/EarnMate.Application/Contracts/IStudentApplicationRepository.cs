@@ -9,4 +9,16 @@ public interface IStudentApplicationRepository
         int shiftId,
         CancellationToken cancellationToken = default
     );
+
+    Task<StudentApplicationListResult> ListForStudentAsync(
+        int studentUserId,
+        StudentApplicationListQuery query,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<int> OfferAcceptAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
 }

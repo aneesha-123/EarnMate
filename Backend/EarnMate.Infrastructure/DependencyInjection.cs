@@ -12,6 +12,7 @@ using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Shifts;
 using EarnMate.Application.Students;
 using EarnMate.Application.Validation;
+using EarnMate.Infrastructure.Auth;
 using EarnMate.Infrastructure.Persistence;
 using EarnMate.Infrastructure.Repositories;
 using FluentValidation;
@@ -40,6 +41,8 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
             services.AddScoped<IEmployerProfileRepository, EmployerProfileRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+            services.AddScoped<IPasswordResetNotifier, LoggingPasswordResetNotifier>();
             services.AddScoped<IStudentService, StudentService>();
             services.AddScoped<IMasterDataService, MasterDataService>();
             services.AddScoped<IEmployerService, EmployerService>();
@@ -52,6 +55,12 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IStudentApplicationRepository, StudentApplicationRepository>();
             services.AddScoped<IStudentApplicationService, StudentApplicationService>();
             services.AddScoped<IValidator<SaveShiftRequest>, SaveShiftRequestValidator>();
+            services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordRequestValidator>();
+            services.AddScoped<
+                IValidator<VerifyResetCodeRequest>,
+                VerifyResetCodeRequestValidator
+            >();
+            services.AddScoped<IValidator<ResetPasswordRequest>, ResetPasswordRequestValidator>();
             return services;
         }
     }

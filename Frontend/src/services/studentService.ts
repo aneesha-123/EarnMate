@@ -33,11 +33,72 @@ export type StudentApplication = {
   status: string
 }
 
+export type StudentApplicationListItem = {
+  id: number
+  shiftId: number
+  roleName: string | null
+  businessName: string
+  hubName: string
+  categoryName: string
+  floorStation: string
+  startsAt: string
+  endsAt: string
+  hourlyRateAmount: number
+  escrowAmount: number | null
+  radiusKm: number
+  skillNames: string
+  statusName: string
+  note: string | null
+  appliedAt: string
+  offeredAt: string | null
+  acceptedAt: string | null
+  hiredAt: string | null
+}
+
+export type StudentApplicationListResult = {
+  totalCount: number
+  items: StudentApplicationListItem[]
+}
+
+export type StudentApplicationListParams = {
+  status?: string
+  keyword?: string
+  page: number
+  pageSize: number
+}
+
 export async function applyToShift(shiftId: number): Promise<StudentApplication> {
   const response = await apiClient.post<ApiResponse<StudentApplication>>(apiRoutes.students.applications, { shiftId })
 
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || 'Application could not be sent.')
+  }
+
+  return response.data.data
+}
+
+export async function getStudentApplications(
+  params: StudentApplicationListParams,
+): Promise<StudentApplicationListResult> {
+  const response = await apiClient.get<ApiResponse<StudentApplicationListResult>>(
+    apiRoutes.students.applications,
+    { params },
+  )
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'Applications could not be loaded.')
+  }
+
+  return response.data.data
+}
+
+export async function acceptOffer(applicationId: number): Promise<{ id: number; accepted: boolean }> {
+  const response = await apiClient.post<ApiResponse<{ id: number; accepted: boolean }>>(
+    apiRoutes.students.acceptApplication(applicationId),
+  )
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'Offer could not be accepted.')
   }
 
   return response.data.data
