@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import { AuthFormCard } from '../components/AuthFormCard'
-import { RoleToggle } from '../components/RoleToggle'
 import { useMutation } from '@tanstack/react-query'
 import { login,readApiError } from '../../../services/authService'
 import { validateLogin, type FieldError } from '../validation'
 import { useNavigate } from 'react-router-dom'
 
 export function LoginPage() {
-  const [role, setRole] = useState<'student' | 'employer'>('student')
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
   const [message,setMessage] = useState('')
@@ -44,33 +42,33 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col bg-surface font-sans text-slate-900">
       <AuthHeader />
       <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-12 px-6 py-10 lg:grid-cols-12 lg:px-12">
-        <section className="space-y-6 lg:col-span-7">
+        <section className="space-y-6 font-display lg:col-span-7">
           <h1 className="text-4xl font-extrabold leading-tight tracking-tight lg:text-5xl">
             Earn while you learn. <br />
             <span className="text-brand-600">Clash-free shifts</span> near your campus.
           </h1>
-          <p className="max-w-2xl text-lg text-slate-600">
+          <p className="max-w-2xl text-lg font-medium text-slate-600">
             Connecting scholars with verified local shops across the Kathmandu Valley.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <article className="rounded-xl border border-slate-100 bg-slate-50 p-3">
               <p className="text-xs font-bold">Zero exam clash</p>
-              <p className="text-[11px] text-slate-500">Routine guard schedule match</p>
+              <p className="text-[11px] font-medium text-slate-500">Routine guard schedule match</p>
             </article>
             <article className="rounded-xl border border-slate-100 bg-slate-50 p-3">
               <p className="text-xs font-bold">Escrow vault</p>
-              <p className="text-[11px] text-slate-500">Pay held until the shift is done</p>
+              <p className="text-[11px] font-medium text-slate-500">Pay held until the shift is done</p>
             </article>
             <article className="rounded-xl border border-slate-100 bg-slate-50 p-3">
               <p className="text-xs font-bold">Verified shops</p>
-              <p className="text-[11px] text-slate-500">Businesses checked before posting</p>
+              <p className="text-[11px] font-medium text-slate-500">Businesses checked before posting</p>
             </article>
           </div>
         </section>
         <div className="lg:col-span-5">
           <AuthFormCard
             title="Welcome back"
-            subtitle={role === 'student' ? 'Sign in to manage your hourly shifts' : 'Sign in to manage your shop shifts'}
+            subtitle="Sign in to manage your shifts"
             submitLabel={loginMutation.isPending ? 'Signing in...' : 'Sign in'}
             pending={loginMutation.isPending}
             onSubmit={(event) => {
@@ -84,7 +82,6 @@ export function LoginPage() {
                 loginMutation.mutate()
             }}
           >
-            <RoleToggle role={role} onChange={setRole} />
             <label className="block space-y-1.5 text-xs font-bold text-slate-700">
               College email or phone
               <input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-sans text-sm font-normal text-slate-900" placeholder="scholar@campus.edu.np or 98xxxxxxxx" />

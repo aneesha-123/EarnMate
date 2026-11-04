@@ -57,6 +57,10 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IValidator<SaveShiftRequest>, SaveShiftRequestValidator>();
             services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordRequestValidator>();
             services.AddScoped<
+                IValidator<ResendResetCodeRequest>,
+                ResendResetCodeRequestValidator
+            >();
+            services.AddScoped<
                 IValidator<VerifyResetCodeRequest>,
                 VerifyResetCodeRequestValidator
             >();

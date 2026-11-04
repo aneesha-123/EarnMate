@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AppHeader } from '../../../Components/layout/AppHeader'
 import { getBusinessCategories, getHubs, readApiError } from '../../../services/authService'
@@ -100,7 +99,7 @@ export function SearchJobsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] font-sans text-slate-900">
+    <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader name={profileQuery.data?.fullName} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
@@ -322,18 +321,6 @@ export function SearchJobsPage() {
                   </article>
                 )
               })}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-700 px-5 py-4 text-white">
-              <div>
-                <p className="text-sm font-extrabold">1-Click Fast Student Application Active</p>
-                <p className="mt-1 text-xs font-medium text-brand-100">
-                  Your verified college ID, class timetable, and escrow profile are attached automatically when you apply.
-                </p>
-              </div>
-              <Link to="/studentProfile" className="cursor-pointer rounded-xl bg-white px-4 py-2 text-sm font-bold text-brand-700">
-                View My Verified Profile
-              </Link>
             </div>
 
             <div className="mt-4 flex items-center justify-between text-sm font-semibold text-slate-500">

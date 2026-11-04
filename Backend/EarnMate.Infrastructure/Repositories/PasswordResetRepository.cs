@@ -50,6 +50,17 @@ public class PasswordResetRepository : IPasswordResetRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<PasswordReset?> GetLatestForUserAsync(
+        int userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return _db
+            .PasswordResets.Where(reset => reset.UserId == userId)
+            .OrderByDescending(reset => reset.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<PasswordReset?> GetByResetTokenHashAsync(
         string resetTokenHash,
         CancellationToken cancellationToken = default

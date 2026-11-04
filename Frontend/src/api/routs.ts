@@ -5,6 +5,7 @@ export const apiRoutes = {
         refresh:'/api/v1/auth/refresh',
         logout:'/api/v1/auth/logout',
         forgotPassword:'/api/v1/auth/forgot-password',
+        resendResetCode:'/api/v1/auth/resend-reset-code',
         verifyResetCode:'/api/v1/auth/verify-reset-code',
         resetPassword:'/api/v1/auth/reset-password',
     },

@@ -214,7 +214,7 @@ export function StudentApplicationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] font-sans text-slate-900">
+    <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader name={profileQuery.data?.fullName} />
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">

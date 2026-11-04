@@ -76,7 +76,7 @@ export function AppHeader({
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white font-sans">
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 lg:px-6">
           <div className="flex shrink-0 items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-500 text-sm font-extrabold text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 text-sm font-extrabold text-white">
               EM
             </span>
             <span className="hidden text-lg font-extrabold tracking-tight text-slate-900 sm:inline">
@@ -141,7 +141,7 @@ export function AppHeader({
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white font-sans">
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3 lg:px-10">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-indigo-500 text-sm font-extrabold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 text-sm font-extrabold text-white">
             EM
           </span>
           <span className="text-lg font-extrabold tracking-tight text-slate-900">

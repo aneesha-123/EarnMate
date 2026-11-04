@@ -14,6 +14,7 @@ public class AuthController : ControllerBase
     private readonly IValidator<RegisterRequest> _validator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<ForgotPasswordRequest> _forgotPasswordValidator;
+    private readonly IValidator<ResendResetCodeRequest> _resendResetCodeValidator;
     private readonly IValidator<VerifyResetCodeRequest> _verifyResetCodeValidator;
     private readonly IValidator<ResetPasswordRequest> _resetPasswordValidator;
     private readonly JwtTokenGenerator _tokens;
@@ -22,6 +23,7 @@ public class AuthController : ControllerBase
         IValidator<RegisterRequest> validator,
         IValidator<LoginRequest> loginValidator,
         IValidator<ForgotPasswordRequest> forgotPasswordValidator,
+        IValidator<ResendResetCodeRequest> resendResetCodeValidator,
         IValidator<VerifyResetCodeRequest> verifyResetCodeValidator,
         IValidator<ResetPasswordRequest> resetPasswordValidator,
         IAuthService auth,
@@ -31,6 +33,7 @@ public class AuthController : ControllerBase
         _validator = validator;
         _loginValidator = loginValidator;
         _forgotPasswordValidator = forgotPasswordValidator;
+        _resendResetCodeValidator = resendResetCodeValidator;
         _verifyResetCodeValidator = verifyResetCodeValidator;
         _resetPasswordValidator = resetPasswordValidator;
         _auth = auth;
@@ -172,6 +175,39 @@ public class AuthController : ControllerBase
             ApiResponse<object>.Ok(
                 new { },
                 "If an account exists, a reset code was sent. Check the API log in local development."
+            )
+        );
+    }
+
+    [HttpPost("resend-reset-code")]
+    public async Task<IActionResult> ResendResetCode(
+        ResendResetCodeRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _resendResetCodeValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        var result = await _auth.ResendResetCodeAsync(request.Contact, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(result.Error ?? "Code could not be resent.")
+            );
+        }
+
+        return Ok(
+            ApiResponse<object>.Ok(
+                new { },
+                "If an account exists, a new reset code was sent. Check the API log in local development."
             )
         );
     }

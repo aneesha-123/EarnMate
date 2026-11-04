@@ -88,3 +88,19 @@ export function validateLogin(
     }
     return errors
 }
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const nepalMobilePattern = /^(98|97)\d{8}$/
+
+export function validateForgotContact(contact: string): string | null {
+    const value = contact.trim()
+    if (!value) return 'Enter your email or mobile number.'
+    if (value.includes('@')) {
+        if (!emailPattern.test(value)) return 'Enter a valid email or phone number.'
+        return null
+    }
+    if (!nepalMobilePattern.test(value)) {
+        return 'Enter a valid email or phone number.'
+    }
+    return null
+}

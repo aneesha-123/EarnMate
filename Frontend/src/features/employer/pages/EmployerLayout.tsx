@@ -15,7 +15,7 @@ export function EmployerLayout() {
   const profile = profileQuery.data
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] font-sans text-slate-900">
+    <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader
         variant="employer"
         businessName={profile?.businessName}

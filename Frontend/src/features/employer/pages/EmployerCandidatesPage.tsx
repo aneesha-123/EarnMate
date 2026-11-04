@@ -6,7 +6,6 @@ import {
   getCandidate,
   getCandidates,
   hireCandidate,
-  inviteCandidate,
   offerCandidate,
   shortlistCandidate,
   type CandidateListItem,
@@ -64,9 +63,6 @@ export function EmployerCandidatesPage() {
   const [page, setPage] = useState(1)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
-  const [inviteOpen, setInviteOpen] = useState(false)
-  const [studentUserId, setStudentUserId] = useState('')
-  const [inviteShiftId, setInviteShiftId] = useState('')
 
   const collegesQuery = useQuery({ queryKey: ['colleges'], queryFn: getColleges })
   const listQuery = useQuery({
@@ -133,18 +129,7 @@ export function EmployerCandidatesPage() {
     onSuccess: () => onSaved('Candidate declined.'),
     onError: (error) => setNotice(readApiError(error)),
   })
-  const invite = useMutation({
-    mutationFn: () => inviteCandidate(Number(studentUserId), Number(inviteShiftId)),
-    onSuccess: (result) => {
-      setInviteOpen(false)
-      setStudentUserId('')
-      if (result.id) setSelectedId(result.id)
-      return onSaved('Shift invite sent.')
-    },
-    onError: (error) => setNotice(readApiError(error)),
-  })
-
-  const busy = shortlist.isPending || offer.isPending || hire.isPending || decline.isPending || invite.isPending
+  const busy = shortlist.isPending || offer.isPending || hire.isPending || decline.isPending
   const detail = detailQuery.data
 
   function sendOffer(person: CandidateListItem) {
@@ -154,63 +139,12 @@ export function EmployerCandidatesPage() {
   return (
     <div className="font-sans text-slate-900">
       <main className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Review Student Candidates</h1>
-            <p className="mt-2 max-w-3xl text-sm font-medium text-slate-500">
-              Review students who applied to your published shifts, send a shift offer, and place the wage in escrow when you confirm the hire.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setNotice('Export is not available yet.')} className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
-              Export Shortlist
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setInviteOpen((open) => !open)
-                if (detail) setInviteShiftId(String(detail.shiftId))
-              }}
-              className="cursor-pointer rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white"
-            >
-              Invite by Student ID
-            </button>
-          </div>
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Review Student Candidates</h1>
+          <p className="mt-2 max-w-3xl text-sm font-medium text-slate-500">
+            Review students who applied to your published shifts, send a shift offer, and place the wage in escrow when you confirm the hire.
+          </p>
         </div>
-
-        {inviteOpen && (
-          <form
-            className="mt-4 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              invite.mutate()
-            }}
-          >
-            <label className="text-xs font-bold text-slate-500">
-              Student user id
-              <input
-                value={studentUserId}
-                onChange={(event) => setStudentUserId(event.target.value)}
-                inputMode="numeric"
-                required
-                className="mt-1 block w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 outline-none"
-              />
-            </label>
-            <label className="text-xs font-bold text-slate-500">
-              Published shift id
-              <input
-                value={inviteShiftId}
-                onChange={(event) => setInviteShiftId(event.target.value)}
-                inputMode="numeric"
-                required
-                className="mt-1 block w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 outline-none"
-              />
-            </label>
-            <button type="submit" disabled={busy} className="cursor-pointer rounded-xl bg-brand-700 px-3 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">
-              Send invite
-            </button>
-          </form>
-        )}
 
         <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <section>

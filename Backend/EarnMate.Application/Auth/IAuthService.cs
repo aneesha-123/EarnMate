@@ -47,6 +47,11 @@ namespace EarnMate.Application.Auth
             CancellationToken cancellationToken = default
         );
 
+        Task<PasswordResetResult> ResendResetCodeAsync(
+            string contact,
+            CancellationToken cancellationToken = default
+        );
+
         Task<PasswordResetResult> VerifyResetCodeAsync(
             string contact,
             string code,

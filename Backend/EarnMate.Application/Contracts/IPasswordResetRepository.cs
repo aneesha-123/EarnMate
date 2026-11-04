@@ -13,6 +13,11 @@ public interface IPasswordResetRepository
         CancellationToken cancellationToken = default
     );
 
+    Task<PasswordReset?> GetLatestForUserAsync(
+        int userId,
+        CancellationToken cancellationToken = default
+    );
+
     Task<PasswordReset?> GetByResetTokenHashAsync(
         string resetTokenHash,
         CancellationToken cancellationToken = default

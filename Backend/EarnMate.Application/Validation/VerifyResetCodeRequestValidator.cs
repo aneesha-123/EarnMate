@@ -7,7 +7,11 @@ public class VerifyResetCodeRequestValidator : AbstractValidator<VerifyResetCode
 {
     public VerifyResetCodeRequestValidator()
     {
-        RuleFor(request => request.Contact).NotEmpty().WithMessage("Email or phone is required.");
+        RuleFor(request => request.Contact)
+            .NotEmpty()
+            .WithMessage("Email or phone is required.")
+            .Must(ContactRules.IsValidEmailOrPhone)
+            .WithMessage("Enter a valid email or phone number.");
         RuleFor(request => request.Code)
             .NotEmpty()
             .Matches(@"^\d{6}$")

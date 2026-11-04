@@ -1,15 +1,25 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { AuthHeader } from '../../../Components/layout/AuthHeader'
 import {
   forgotPassword,
   readApiError,
+  resendResetCode,
   resetPassword,
   verifyResetCode,
 } from '../../../services/authService'
+import { validateForgotContact } from '../validation'
 
 type Step = 'contact' | 'otp' | 'reset' | 'done'
+
+const TIMER_SECONDS = 60
+
+function formatTimer(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`
+}
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate()
@@ -21,15 +31,35 @@ export function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [notice, setNotice] = useState('')
   const [info, setInfo] = useState('')
+  const [timer, setTimer] = useState(0)
+
+  useEffect(() => {
+    if (timer <= 0) return
+    const id = window.setTimeout(() => setTimer((current) => current - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [timer])
 
   const sendCode = useMutation({
     mutationFn: () => forgotPassword(contact.trim()),
     onSuccess: (message) => {
       setNotice('')
       setInfo(message || 'If an account exists, a reset code was created. Check the API console log.')
+      setTimer(TIMER_SECONDS)
       setStep('otp')
     },
     onError: (error) => setNotice(readApiError(error)),
+  })
+
+  const resendCode = useMutation({
+    mutationFn: () => resendResetCode(contact.trim()),
+    onSuccess: (message) => {
+      setNotice('')
+      setInfo(message || 'New code sent. Check the API console log.')
+    },
+    onError: (error) => {
+      setTimer(0)
+      setNotice(readApiError(error))
+    },
   })
 
   const verifyCode = useMutation({
@@ -38,6 +68,7 @@ export function ForgotPasswordPage() {
       setResetToken(token)
       setNotice('')
       setInfo('')
+      setTimer(0)
       setStep('reset')
     },
     onError: (error) => setNotice(readApiError(error)),
@@ -55,11 +86,21 @@ export function ForgotPasswordPage() {
 
   function onSendLink(event: FormEvent) {
     event.preventDefault()
-    if (!contact.trim()) {
-      setNotice('Enter your email or mobile number.')
+    const contactError = validateForgotContact(contact)
+    if (contactError) {
+      setNotice(contactError)
       return
     }
     sendCode.mutate()
+  }
+
+  function onResendOtp() {
+    if (timer > 0 || resendCode.isPending || !contact.trim()) return
+    setNotice('')
+    setInfo('')
+    setOtp(['', '', '', '', '', ''])
+    setTimer(TIMER_SECONDS)
+    resendCode.mutate()
   }
 
   function onVerifyCode(event: FormEvent) {
@@ -183,6 +224,23 @@ export function ForgotPasswordPage() {
                       />
                     ))}
                   </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <p
+                      className={`text-sm font-semibold ${
+                        timer > 0 ? 'text-brand-700' : 'text-rose-600'
+                      }`}
+                    >
+                      {timer > 0 ? `Code timer ${formatTimer(timer)}` : 'Code timer expired'}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={timer > 0 || resendCode.isPending}
+                      onClick={onResendOtp}
+                      className="cursor-pointer text-sm font-semibold text-brand-600 disabled:cursor-not-allowed disabled:text-slate-400"
+                    >
+                      {resendCode.isPending ? 'Sending...' : 'Resend OTP'}
+                    </button>
+                  </div>
                   {notice && <p className="text-sm font-medium text-rose-600">{notice}</p>}
                   <button
                     type="submit"
@@ -193,18 +251,6 @@ export function ForgotPasswordPage() {
                   </button>
                 </form>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotice('')
-                    setInfo('')
-                    setOtp(['', '', '', '', '', ''])
-                    setStep('contact')
-                  }}
-                  className="cursor-pointer text-sm font-semibold text-brand-600"
-                >
-                  ← Change email or phone
-                </button>
               </>
             )}
 
@@ -266,11 +312,31 @@ export function ForgotPasswordPage() {
             )}
 
             {step !== 'done' && (
-              <p className="text-sm text-slate-500">
-                <Link to="/login" className="font-semibold text-brand-600">
-                  ← Back to Sign In
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                {step === 'otp' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotice('')
+                      setInfo('')
+                      setOtp(['', '', '', '', '', ''])
+                      setTimer(0)
+                      setStep('contact')
+                    }}
+                    className="cursor-pointer text-sm font-medium text-slate-500 hover:text-brand-700"
+                  >
+                    Change email or phone
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <Link
+                  to="/login"
+                  className="text-sm font-semibold text-brand-700 hover:text-brand-600"
+                >
+                  Back to Sign In
                 </Link>
-              </p>
+              </div>
             )}
           </section>
         </div>

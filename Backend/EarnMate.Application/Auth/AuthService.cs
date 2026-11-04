@@ -353,21 +353,7 @@ namespace EarnMate.Application.Auth
 
             if (user is not null && user.IsActive)
             {
-                await _passwordResets.InvalidateActiveForUserAsync(user.Id, cancellationToken);
-
-                var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-                await _passwordResets.AddAsync(
-                    new PasswordReset
-                    {
-                        UserId = user.Id,
-                        CodeHash = RefreshTokenFactory.Hash(code),
-                        ExpiresAt = DateTime.UtcNow.AddMinutes(10),
-                        CreateAt = DateTime.UtcNow,
-                    },
-                    cancellationToken
-                );
-                await _passwordResets.SaveChangesAsync(cancellationToken);
-                await _passwordResetNotifier.NotifyAsync(normalized, code, cancellationToken);
+                await IssuePasswordResetCodeAsync(user, normalized, cancellationToken);
                 _logger.LogInformation("Password reset requested. UserId {UserId}", user.Id);
             }
             else
@@ -376,6 +362,59 @@ namespace EarnMate.Application.Auth
             }
 
             return new PasswordResetResult { Succeeded = true };
+        }
+
+        public async Task<PasswordResetResult> ResendResetCodeAsync(
+            string contact,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var normalized = contact.Trim();
+            var user = await FindByContactAsync(normalized, cancellationToken);
+
+            if (user is null || !user.IsActive)
+            {
+                _logger.LogWarning("Password reset resend requested for unknown or inactive contact.");
+                return new PasswordResetResult { Succeeded = true };
+            }
+
+            var latest = await _passwordResets.GetLatestForUserAsync(user.Id, cancellationToken);
+            if (latest is null)
+            {
+                return new PasswordResetResult
+                {
+                    Succeeded = false,
+                    Error = "Request a reset code first.",
+                };
+            }
+
+            // UI enforces the 60s resend timer; backend always issues a fresh code.
+            await IssuePasswordResetCodeAsync(user, normalized, cancellationToken);
+            _logger.LogInformation("Password reset code resent. UserId {UserId}", user.Id);
+            return new PasswordResetResult { Succeeded = true };
+        }
+
+        private async Task IssuePasswordResetCodeAsync(
+            User user,
+            string contact,
+            CancellationToken cancellationToken
+        )
+        {
+            await _passwordResets.InvalidateActiveForUserAsync(user.Id, cancellationToken);
+
+            var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            await _passwordResets.AddAsync(
+                new PasswordReset
+                {
+                    UserId = user.Id,
+                    CodeHash = RefreshTokenFactory.Hash(code),
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                    CreateAt = DateTime.UtcNow,
+                },
+                cancellationToken
+            );
+            await _passwordResets.SaveChangesAsync(cancellationToken);
+            await _passwordResetNotifier.NotifyAsync(contact, code, cancellationToken);
         }
 
         public async Task<PasswordResetResult> VerifyResetCodeAsync(

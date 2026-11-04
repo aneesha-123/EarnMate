@@ -125,6 +125,24 @@ export async function forgotPassword(contact: string) {
   return response.data.message
 }
 
+export async function resendResetCode(contact: string) {
+  try {
+    const response = await apiClient.post<ApiResponse<object>>(apiRoutes.auth.resendResetCode, {
+      contact,
+    })
+    if (!response.data.success) {
+      throw new Error(response.data.message || 'Code could not be resent.')
+    }
+    return response.data.message
+  } catch (error) {
+    // Older API builds may not have resend-reset-code yet.
+    if (isAxiosError(error) && error.response?.status === 404) {
+      return forgotPassword(contact)
+    }
+    throw error
+  }
+}
+
 export async function verifyResetCode(contact: string, code: string): Promise<string> {
   const response = await apiClient.post<ApiResponse<{ resetToken: string }>>(
     apiRoutes.auth.verifyResetCode,

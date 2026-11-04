@@ -18,7 +18,7 @@ export function StudentProfilePage() {
     .join('')
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] font-sans text-slate-900">
+    <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader name={profile?.fullName} />
 
       <main className="mx-auto max-w-5xl px-6 py-8">
