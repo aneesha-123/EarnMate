@@ -113,4 +113,68 @@ public class ShiftRepository : Repository<Shift>, IShiftRepository
             })
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<EmployerShiftSummary>> ListForEmployerAsync(
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await (
+            from shift in Db.Shifts
+            where shift.EmployerUserId == employerUserId
+            join profile in Db.EmployerProfiles on shift.EmployerUserId equals profile.UserId
+            join category in Db.BusinessCategories on profile.BusinessCategoryId equals category.Id
+            join hub in Db.Hubs on profile.HubId equals hub.Id
+            join rate in Db.HourlyRates on shift.HourlyRateId equals rate.Id
+            join role in Db.ShiftRoles on shift.ShiftRoleId equals role.Id into roleJoin
+            from role in roleJoin.DefaultIfEmpty()
+            orderby shift.StartsAt descending
+            select new
+            {
+                shift.Id,
+                shift.CustomRoleName,
+                RoleName = (string?)role.Name,
+                CategoryName = category.Name,
+                HubName = hub.Name,
+                shift.FloorStation,
+                HourlyRateAmount = rate.Amount,
+                shift.EscrowAmount,
+                shift.StartsAt,
+                shift.Status,
+            }
+        ).ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new EmployerShiftSummary
+            {
+                Id = row.Id,
+                Title = string.IsNullOrWhiteSpace(row.CustomRoleName)
+                    ? row.RoleName ?? "Shift"
+                    : row.CustomRoleName,
+                CategoryName = row.CategoryName,
+                Location = row.HubName + " · " + row.FloorStation,
+                HourlyRateAmount = row.HourlyRateAmount,
+                EscrowAmount = row.EscrowAmount,
+                StartsAt = row.StartsAt,
+                Status = row.Status == ShiftStatus.Published ? "Published" : "Draft",
+            })
+            .ToList();
+    }
+
+    public async Task ReplaceSkillsAsync(
+        int shiftId,
+        IReadOnlyCollection<int> skillIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var existing = await Db
+            .ShiftSkills.Where(link => link.ShiftId == shiftId)
+            .ToListAsync(cancellationToken);
+        Db.ShiftSkills.RemoveRange(existing);
+
+        foreach (var skillId in skillIds.Distinct())
+        {
+            Db.ShiftSkills.Add(new ShiftSkill { ShiftId = shiftId, SkillId = skillId });
+        }
+    }
 }

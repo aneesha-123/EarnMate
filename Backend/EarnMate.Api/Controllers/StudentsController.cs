@@ -1,7 +1,9 @@
 ﻿using System.Security.Claims;
+using System.Text.Json;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Students;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,13 +14,21 @@ namespace EarnMate.Api.Controllers;
 [Authorize(Roles = "Student")]
 public class StudentsController : ControllerBase
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private readonly IStudentService _students;
     private readonly IStudentApplicationService _applications;
+    private readonly IValidator<UpdateStudentProfileRequest> _updateValidator;
 
-    public StudentsController(IStudentService students, IStudentApplicationService applications)
+    public StudentsController(
+        IStudentService students,
+        IStudentApplicationService applications,
+        IValidator<UpdateStudentProfileRequest> updateValidator
+    )
     {
         _students = students;
         _applications = applications;
+        _updateValidator = updateValidator;
     }
 
     [HttpGet("me")]
@@ -39,6 +49,60 @@ public class StudentsController : ControllerBase
         }
 
         return Ok(ApiResponse<StudentProfileResponse>.Ok(profile));
+    }
+
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMe(CancellationToken cancellationToken = default)
+    {
+        var userIdText = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdText, out var userId))
+        {
+            return Unauthorized(ApiResponse<StudentProfileResponse>.Fail("Login is required."));
+        }
+
+        UpdateStudentProfileRequest? request;
+        try
+        {
+            using var reader = new StreamReader(Request.Body);
+            var body = await reader.ReadToEndAsync(cancellationToken);
+            request = string.IsNullOrWhiteSpace(body)
+                ? null
+                : JsonSerializer.Deserialize<UpdateStudentProfileRequest>(body, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            request = null;
+        }
+
+        if (request is null)
+        {
+            return BadRequest(
+                ApiResponse<StudentProfileResponse>.Fail("Profile could not be updated.")
+            );
+        }
+
+        var validation = await _updateValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<StudentProfileResponse>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        var result = await _students.UpdateMyProfileAsync(userId, request, cancellationToken);
+        if (!result.Succeeded || result.Profile is null)
+        {
+            return BadRequest(
+                ApiResponse<StudentProfileResponse>.Fail(
+                    result.Error ?? "Profile could not be updated."
+                )
+            );
+        }
+
+        return Ok(ApiResponse<StudentProfileResponse>.Ok(result.Profile, "Profile updated."));
     }
 
     [HttpGet("applications")]

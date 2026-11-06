@@ -16,6 +16,7 @@ using EarnMate.Infrastructure.Auth;
 using EarnMate.Infrastructure.Persistence;
 using EarnMate.Infrastructure.Repositories;
 using FluentValidation;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,8 @@ namespace EarnMate.Infrastructure
             services.AddDbContext<EarnMateDbContext>(options =>
                 options.UseSqlServer(configuration.GetConnectionString("EarnMate"))
             );
+            services.AddDataProtection();
+            services.AddSingleton<ICheckInTokenProtector, DataProtectionCheckInTokenProtector>();
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IAuthService, AuthService>();
@@ -42,7 +45,7 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IEmployerProfileRepository, EmployerProfileRepository>();
             services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
-            services.AddScoped<IPasswordResetNotifier, LoggingPasswordResetNotifier>();
+            services.AddScoped<IPasswordResetNotifier, SmtpPasswordResetNotifier>();
             services.AddScoped<IStudentService, StudentService>();
             services.AddScoped<IMasterDataService, MasterDataService>();
             services.AddScoped<IEmployerService, EmployerService>();
@@ -65,6 +68,14 @@ namespace EarnMate.Infrastructure
                 VerifyResetCodeRequestValidator
             >();
             services.AddScoped<IValidator<ResetPasswordRequest>, ResetPasswordRequestValidator>();
+            services.AddScoped<
+                IValidator<UpdateEmployerProfileRequest>,
+                UpdateEmployerProfileRequestValidator
+            >();
+            services.AddScoped<
+                IValidator<UpdateStudentProfileRequest>,
+                UpdateStudentProfileRequestValidator
+            >();
             return services;
         }
     }

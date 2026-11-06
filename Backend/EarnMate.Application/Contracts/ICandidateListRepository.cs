@@ -47,4 +47,26 @@ public interface ICandidateListRepository
         int shiftId,
         CancellationToken cancellationToken = default
     );
+
+    Task<CandidateQrContextRow?> GetQrContextAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<string?> GetCheckInProtectedTokenAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<bool> SaveCheckInCodeAsync(
+        int employerUserId,
+        int studentUserId,
+        int shiftId,
+        int applicationId,
+        string tokenHash,
+        string protectedToken,
+        CancellationToken cancellationToken = default
+    );
 }

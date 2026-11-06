@@ -8,4 +8,10 @@ public interface IEmployerService
         int userId,
         CancellationToken cancellationToken = default
     );
+
+    Task<UpdateEmployerProfileResult> UpdateMyProfileAsync(
+        int userId,
+        UpdateEmployerProfileRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

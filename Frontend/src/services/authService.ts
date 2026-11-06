@@ -172,7 +172,11 @@ export function readApiError(error: unknown) {
     return 'Request failed.'
   }
 
-  const data = error.response?.data as ApiResponse<unknown> | string | string[] | undefined
+  const data = error.response?.data as
+    | { message?: string; errors?: string[]; title?: string }
+    | string
+    | string[]
+    | undefined
 
   if (typeof data === 'string') return data
   if (Array.isArray(data)) return data.join(' ')
@@ -182,6 +186,7 @@ export function readApiError(error: unknown) {
       return data.errors.join(' ')
     }
     if (data.message) return data.message
+    if (data.title) return data.title
   }
 
   return 'Request failed.'

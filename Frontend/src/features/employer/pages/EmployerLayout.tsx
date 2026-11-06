@@ -18,8 +18,6 @@ export function EmployerLayout() {
     <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader
         variant="employer"
-        businessName={profile?.businessName}
-        hubName={profile?.hubName}
         ownerName={profile?.ownerName}
       />
       {isEmployer ? (

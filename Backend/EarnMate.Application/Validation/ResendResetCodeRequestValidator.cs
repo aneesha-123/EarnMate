@@ -9,8 +9,8 @@ public class ResendResetCodeRequestValidator : AbstractValidator<ResendResetCode
     {
         RuleFor(request => request.Contact)
             .NotEmpty()
-            .WithMessage("Email or phone is required.")
-            .Must(ContactRules.IsValidEmailOrPhone)
-            .WithMessage("Enter a valid email or phone number.");
+            .WithMessage("Email is required.")
+            .EmailAddress()
+            .WithMessage("Enter a valid email address.");
     }
 }

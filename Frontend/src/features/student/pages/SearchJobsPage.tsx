@@ -42,6 +42,7 @@ export function SearchJobsPage() {
   const [page, setPage] = useState(1)
   const [appliedIds, setAppliedIds] = useState<number[]>([])
   const [notice, setNotice] = useState('')
+  const [expandedId, setExpandedId] = useState<number | null>(null)
 
   const apply = useMutation({
     mutationFn: (shiftId: number) => applyToShift(shiftId),
@@ -87,17 +88,6 @@ export function SearchJobsPage() {
     setPage(1)
   }
 
-  function clearAll() {
-    setKeyword('')
-    setAppliedKeyword('')
-    setWindowId('')
-    setRadius('2–5km Cycle')
-    setHubId(null)
-    setCategoryId(null)
-    setMaxRate(650)
-    setPage(1)
-  }
-
   return (
     <div className="min-h-screen bg-surface font-sans text-slate-900">
       <AppHeader name={profileQuery.data?.fullName} />
@@ -106,9 +96,6 @@ export function SearchJobsPage() {
         <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900">
           Find Flexible, <span className="text-brand-600">Clash-Free</span> Student Jobs
         </h1>
-        <p className="mt-2 max-w-3xl text-sm font-medium text-slate-500">
-          Search verified hourly shifts, evening slots, and paid internships precision-matched with your Pulchowk and TU Kathmandu Valley lecture calendar.
-        </p>
 
         <form
           className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:flex-row lg:items-center"
@@ -147,9 +134,18 @@ export function SearchJobsPage() {
           </label>
           <label className="min-w-0 lg:w-56 lg:border-l lg:border-slate-200 lg:pl-3">
             <span className="px-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Shift model</span>
-            <span className="block px-2 py-1 text-sm font-semibold text-slate-800">
-              {windows.find((item) => item.id === windowId)?.title ?? 'All Flexible Formats'}
-            </span>
+            <select
+              value={windowId}
+              onChange={(event) => chooseWindow(event.target.value)}
+              className="block w-full cursor-pointer bg-transparent px-2 py-1 text-sm font-semibold text-slate-800 outline-none"
+            >
+              <option value="">All Flexible Formats</option>
+              {windows.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
           </label>
           <button type="submit" className="cursor-pointer rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white">
             Find Shifts
@@ -158,17 +154,6 @@ export function SearchJobsPage() {
 
         <div className="mt-6 grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
           <aside className="space-y-4">
-            <section className="rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
-              <h2 className="text-sm font-extrabold text-brand-700">Zero-Clash Algorithm</h2>
-              <p className="mt-2 text-xs font-medium leading-5 text-slate-500">
-                Shifts below stay outside your registered 10:00 AM – 3:30 PM Pulchowk lecture slots. Includes the Nov 24 exam pause.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">Upcoming TU Exams: Nov 24</span>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">Exam Pause Honored</span>
-              </div>
-            </section>
-
             <FilterCard title="Shift Window" action="Reset" onAction={() => chooseWindow('')}>
               <div className="space-y-2">
                 {windows.map((item) => (
@@ -239,24 +224,12 @@ export function SearchJobsPage() {
                 ))}
               </div>
             </FilterCard>
-
-            <section className="rounded-2xl border border-brand-100 bg-brand-50 p-4">
-              <h2 className="text-sm font-extrabold text-brand-700">Kathmandu Student Labor Protocol</h2>
-              <p className="mt-2 text-xs font-medium leading-5 text-brand-700">
-                Verified college-gate shifts are funded on escrow. Student deduction, weekly-hour caps, and Friday exam pauses are already applied to the shifts on this page.
-              </p>
-            </section>
           </aside>
 
           <section>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-extrabold">Verified Shift Matches</h2>
-                <p className="text-xs font-medium text-slate-500">{total} published shifts match these filters</p>
-              </div>
-              <button type="button" onClick={clearAll} className="cursor-pointer text-xs font-semibold text-brand-700">
-                Clear All
-              </button>
+            <div>
+              <h2 className="text-lg font-extrabold">Verified Shift Matches</h2>
+              <p className="text-xs font-medium text-slate-500">{total} published shifts match these filters</p>
             </div>
 
             <div className="mt-4 space-y-4">
@@ -271,8 +244,13 @@ export function SearchJobsPage() {
               {shifts.map((shift) => {
                 const skills = shift.skillNames.split(',').map((name) => name.trim()).filter(Boolean)
                 const applied = shift.hasApplied || appliedIds.includes(shift.id)
+                const open = expandedId === shift.id
                 return (
-                  <article key={shift.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <article
+                    key={shift.id}
+                    onClick={() => setExpandedId(open ? null : shift.id)}
+                    className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -308,11 +286,29 @@ export function SearchJobsPage() {
                         </span>
                       ))}
                     </div>
-                    <div className="mt-4 flex justify-end">
+                    {open && (
+                      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                        <Detail label="Category" value={shift.categoryName} />
+                        <Detail label="Shop" value={shift.businessName} />
+                        <Detail label="Location" value={`${shift.hubName} · ${shift.floorStation}`} />
+                        <Detail label="Starts" value={formatWhen(shift.startsAt)} />
+                        <Detail label="Ends" value={formatWhen(shift.endsAt)} />
+                        <Detail label="Hourly pay" value={`NPR ${shift.hourlyRateAmount}/hr`} />
+                        <Detail label="Escrow" value={shift.escrowAmount == null ? 'Not set' : `NPR ${shift.escrowAmount.toLocaleString('en-IN')}`} />
+                        <Detail label="Radius" value={`${shift.radiusKm} km`} />
+                        <Detail label="Skills" value={skills.length ? skills.join(', ') : 'None listed'} />
+                        <Detail label="Urgent" value={shift.isUrgent ? 'Yes' : 'No'} />
+                      </dl>
+                    )}
+                    <div className="mt-4 flex items-center justify-between gap-3">
+                      <span className="text-xs font-bold text-brand-700">{open ? 'Hide details' : 'View details'}</span>
                       <button
                         type="button"
                         disabled={applied || (apply.isPending && apply.variables === shift.id)}
-                        onClick={() => apply.mutate(shift.id)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          apply.mutate(shift.id)
+                        }}
                         className="cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {applied ? 'Applied' : 'Quick Apply'}
@@ -382,6 +378,15 @@ export function SearchJobsPage() {
           </div>
         </div>
       </footer>
+    </div>
+  )
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="mt-1 text-sm font-semibold text-slate-800">{value}</dd>
     </div>
   )
 }

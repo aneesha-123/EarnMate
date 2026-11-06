@@ -1,5 +1,6 @@
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Domain.Entities.Shift;
 using EarnMate.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,6 +104,7 @@ public class CandidateListRepository : ICandidateListRepository
             Note = row.Note,
             SkillNames = row.SkillNames ?? string.Empty,
             StatusName = row.StatusName,
+            AcceptedAt = row.AcceptedAt,
             AppliedAt = row.AppliedAt,
             ShiftId = row.ShiftId,
             BusinessName = row.BusinessName,
@@ -222,5 +224,95 @@ public class CandidateListRepository : ICandidateListRepository
             Updated = row?.Updated ?? 0,
             ApplicationId = row?.ApplicationId,
         };
+    }
+
+    public async Task<CandidateQrContextRow?> GetQrContextAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db.Set<CandidateQrContextRow>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT
+                    a.Id AS ApplicationId,
+                    a.ShiftId,
+                    a.StudentUserId,
+                    a.Status,
+                    a.HiredAt,
+                    sp.FullName,
+                    COALESCE(role.Name, s.CustomRoleName) AS RoleName
+                FROM dbo.ShiftApplication AS a
+                INNER JOIN dbo.Shift AS s
+                    ON s.Id = a.ShiftId
+                   AND s.EmployerUserId = {employerUserId}
+                INNER JOIN dbo.StudentProfile AS sp
+                    ON sp.UserId = a.StudentUserId
+                LEFT JOIN dbo.ShiftRoles AS role
+                    ON role.Id = s.ShiftRoleId
+                WHERE a.Id = {applicationId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault();
+    }
+
+    public async Task<string?> GetCheckInProtectedTokenAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await _db.ShiftCheckInCodes
+            .AsNoTracking()
+            .Where(code => code.EmployerUserId == employerUserId && code.ApplicationId == applicationId)
+            .Select(code => code.ProtectedToken)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> SaveCheckInCodeAsync(
+        int employerUserId,
+        int studentUserId,
+        int shiftId,
+        int applicationId,
+        string tokenHash,
+        string protectedToken,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var existing = await _db.ShiftCheckInCodes
+            .AsNoTracking()
+            .AnyAsync(
+                code => code.EmployerUserId == employerUserId && code.ApplicationId == applicationId,
+                cancellationToken
+            );
+        if (existing)
+        {
+            return false;
+        }
+
+        _db.ShiftCheckInCodes.Add(new ShiftCheckInCode
+        {
+            EmployerUserId = employerUserId,
+            StudentUserId = studentUserId,
+            ShiftId = shiftId,
+            ApplicationId = applicationId,
+            TokenHash = tokenHash,
+            ProtectedToken = protectedToken,
+            CreatedAt = DateTime.UtcNow,
+        });
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
     }
 }

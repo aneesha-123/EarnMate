@@ -5,15 +5,14 @@ import { logout as logoutSession } from '../../services/authService'
 type AppHeaderProps = {
   name?: string
   variant?: 'student' | 'employer'
-  businessName?: string
-  hubName?: string
   ownerName?: string
 }
 
-const studentNav = ['Search jobs', 'Dashboard', 'My Applications', 'Connections', 'Profile']
+const studentNav = ['Search jobs', 'Dashboard', 'My Applications', 'Connections']
 const employerNav = [
   { label: 'Dashboard', to: '/employer/dashboard' },
   { label: 'Post a Shift', to: '/employer/post-shift' },
+  { label: 'My Shifts', to: '/employer/shifts' },
   { label: 'Manage Roster', to: '/employer/roster' },
   { label: 'Candidates', to: '/employer/candidates' },
   { label: 'Messages', to: '/employer/messages' },
@@ -23,8 +22,6 @@ const employerNav = [
 export function AppHeader({
   name,
   variant = 'student',
-  businessName,
-  hubName,
   ownerName,
 }: AppHeaderProps) {
   const navigate = useNavigate()
@@ -36,7 +33,6 @@ export function AppHeader({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'EM'
-  const businessLabel = [businessName, hubName].filter(Boolean).join(' · ')
   const profilePath = variant === 'employer' ? '/employerProfile' : '/studentProfile'
 
   function accountMenu() {
@@ -76,19 +72,13 @@ export function AppHeader({
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white font-sans">
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 lg:px-6">
           <div className="flex shrink-0 items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 text-sm font-extrabold text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-extrabold text-white">
               EM
             </span>
             <span className="hidden text-lg font-extrabold tracking-tight text-slate-900 sm:inline">
               Earn<span className="text-brand-600">Mate</span>
             </span>
           </div>
-
-          {businessLabel && (
-            <span className="hidden max-w-56 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-700 xl:inline">
-              {businessLabel}
-            </span>
-          )}
 
           <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm font-semibold text-slate-600">
             {employerNav.map((item) => (
@@ -123,7 +113,7 @@ export function AppHeader({
                   <span className="block max-w-32 truncate text-sm font-bold text-slate-900">
                     {displayName ?? 'Owner'}
                   </span>
-                  <span className="block text-[11px] font-medium text-slate-500">Verified Shop Owner</span>
+                  <span className="block text-[11px] font-medium text-slate-500">Shop Owner</span>
                 </span>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
                   {initials}
@@ -141,7 +131,7 @@ export function AppHeader({
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white font-sans">
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-3 lg:px-10">
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 text-sm font-extrabold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-extrabold text-white">
             EM
           </span>
           <span className="text-lg font-extrabold tracking-tight text-slate-900">
@@ -159,16 +149,10 @@ export function AppHeader({
 
         <nav className="hidden items-center gap-5 font-sans text-sm font-medium text-slate-500 lg:flex">
           {studentNav.map((item) =>
-            item === 'Search jobs' || item === 'My Applications' || item === 'Profile' ? (
+            item === 'Search jobs' || item === 'My Applications' ? (
               <NavLink
                 key={item}
-                to={
-                  item === 'Search jobs'
-                    ? '/student/jobs'
-                    : item === 'My Applications'
-                      ? '/student/applications'
-                      : '/studentProfile'
-                }
+                to={item === 'Search jobs' ? '/student/jobs' : '/student/applications'}
                 className={({ isActive }) =>
                   `cursor-pointer ${isActive ? 'text-brand-600' : 'hover:text-slate-700'}`
                 }

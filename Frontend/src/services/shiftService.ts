@@ -75,6 +75,70 @@ export function publishShift(id: number) {
   )
 }
 
+export type EmployerShiftSummary = {
+  id: number
+  title: string
+  categoryName: string
+  location: string
+  hourlyRateAmount: number
+  escrowAmount: number | null
+  startsAt: string
+  status: string
+}
+
+export type ShiftDetail = {
+  id: number
+  shiftRoleId: number | null
+  shiftRoleName: string | null
+  customRoleName: string | null
+  studentsNeeded: number
+  floorStation: string
+  startsAt: string
+  endsAt: string
+  isUrgent: boolean
+  hourlyRateId: number
+  hourlyRateAmount: number
+  radiusKm: number
+  escrowAmount: number | null
+  status: string
+  publishedAt: string | null
+  skills: LookupItem[]
+}
+
+export type UpdateShiftBody = {
+  shiftRoleId: number | null
+  customRoleName: string
+  studentsNeeded: number
+  floorStation: string
+  startsAt: string
+  endsAt: string
+  isUrgent: boolean
+  hourlyRateId: number
+  skillIds: number[]
+  radiusKm: number
+}
+
+export function getMyShifts() {
+  return readData(
+    apiClient.get<ApiResponse<EmployerShiftSummary[]>>(apiRoutes.shifts.list),
+    'Shifts could not be loaded.',
+  )
+}
+
+export function getShift(id: number) {
+  return readData(
+    apiClient.get<ApiResponse<ShiftDetail>>(apiRoutes.shifts.one(id)),
+    'Shift could not be loaded.',
+  )
+}
+
+export function updateShift(id: number, body: UpdateShiftBody) {
+  return readData(
+    apiClient.put<ApiResponse<ShiftDetail>>(apiRoutes.shifts.one(id), body),
+    'Shift could not be updated.',
+  )
+}
+
 export type ShiftListItem = {
   id: number
   roleName: string | null

@@ -60,8 +60,11 @@ namespace EarnMate.Infrastructure.Repositories
                     FullName = Profile.FullName,
                     Email = user.Email,
                     Phone = user.PhoneE164,
+                    CollegeId = Profile.CollegeId,
                     CollegeName = college.Name,
+                    CourseId = Profile.CourseId,
                     CourseName = course.Name,
+                    SemesterId = Profile.SemesterId,
                     SemesterName = semester.Name,
                 }
             ).FirstOrDefaultAsync(cancellationToken);

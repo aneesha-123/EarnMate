@@ -11,7 +11,6 @@ export type FieldError = {
     hub?:string,
     pan?:string,
     ownerName?:string,
-    confirmPassword?:string,
     acceptedTerms?:string,
 }
 
@@ -28,7 +27,6 @@ export function validateRegister(email:string,
     hubId:number,
     panNumber:string,
     ownerName:string,
-    confirmPassword:string,
     acceptedTerms:boolean,
 ) : FieldError
 {
@@ -68,7 +66,6 @@ export function validateRegister(email:string,
         if(!hubId) errors.hub = 'Select a hub.'
         if(!/^\d{9}$/.test(panNumber.trim())) errors.pan = 'PAN must be 9 digits.'
         if(!ownerName.trim()) errors.ownerName = 'Owner name is required.'
-        if(password && password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.'
         if(!acceptedTerms) errors.acceptedTerms = 'Accept the labor terms to register.'
     }
 
@@ -90,17 +87,17 @@ export function validateLogin(
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const nepalMobilePattern = /^(98|97)\d{8}$/
 
 export function validateForgotContact(contact: string): string | null {
     const value = contact.trim()
-    if (!value) return 'Enter your email or mobile number.'
-    if (value.includes('@')) {
-        if (!emailPattern.test(value)) return 'Enter a valid email or phone number.'
-        return null
-    }
-    if (!nepalMobilePattern.test(value)) {
-        return 'Enter a valid email or phone number.'
-    }
+    if (!value) return 'Enter your email address.'
+    if (!emailPattern.test(value)) return 'Enter a valid email address.'
+    return null
+}
+
+export function validateResetPassword(password: string, confirmPassword: string): string | null {
+    if (!password.trim()) return 'Enter a new password.'
+    if (password.length < 8) return 'Use at least 8 characters.'
+    if (password !== confirmPassword) return 'Passwords do not match.'
     return null
 }

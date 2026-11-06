@@ -12,9 +12,19 @@ export type StudentProfile = {
   fullName: string
   email: string | null
   phone: string | null
+  collegeId: number
   collegeName: string
+  courseId: number
   courseName: string
+  semesterId: number
   semesterName: string
+}
+
+export type UpdateStudentProfile = {
+  fullName: string
+  collegeId: number
+  courseId: number
+  semesterId: number
 }
 
 export async function getMyProfile(): Promise<StudentProfile> {
@@ -22,6 +32,18 @@ export async function getMyProfile(): Promise<StudentProfile> {
 
   if (!response.data.success || !response.data.data) {
     throw new Error(response.data.message || 'Profile could not be loaded.')
+  }
+
+  return response.data.data
+}
+
+export async function updateMyProfile(profile: UpdateStudentProfile): Promise<StudentProfile> {
+  const response = await apiClient.put<ApiResponse<StudentProfile>>(apiRoutes.students.me, profile, {
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'Profile could not be updated.')
   }
 
   return response.data.data

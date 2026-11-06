@@ -9,9 +9,9 @@ public class VerifyResetCodeRequestValidator : AbstractValidator<VerifyResetCode
     {
         RuleFor(request => request.Contact)
             .NotEmpty()
-            .WithMessage("Email or phone is required.")
-            .Must(ContactRules.IsValidEmailOrPhone)
-            .WithMessage("Enter a valid email or phone number.");
+            .WithMessage("Email is required.")
+            .EmailAddress()
+            .WithMessage("Enter a valid email address.");
         RuleFor(request => request.Code)
             .NotEmpty()
             .Matches(@"^\d{6}$")

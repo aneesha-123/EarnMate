@@ -19,6 +19,7 @@ public class CandidateDetail
     public string? Note { get; init; }
     public string SkillNames { get; init; } = string.Empty;
     public string StatusName { get; init; } = string.Empty;
+    public DateTime? AcceptedAt { get; init; }
     public DateTime AppliedAt { get; init; }
     public int ShiftId { get; init; }
     public string BusinessName { get; init; } = string.Empty;

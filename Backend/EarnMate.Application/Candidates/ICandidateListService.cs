@@ -47,4 +47,16 @@ public interface ICandidateListService
         int shiftId,
         CancellationToken cancellationToken = default
     );
+
+    Task<CandidateQrResult?> GetQrAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<(CandidateQrIssueStatus Status, CandidateQrResult? Qr)> IssueQrAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
 }

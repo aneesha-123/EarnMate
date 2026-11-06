@@ -26,4 +26,13 @@ public interface IShiftRepository : IRepository<Shift>
         int employerUserId,
         CancellationToken cancellationToken = default
     );
+    Task<IReadOnlyList<EmployerShiftSummary>> ListForEmployerAsync(
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    );
+    Task ReplaceSkillsAsync(
+        int shiftId,
+        IReadOnlyCollection<int> skillIds,
+        CancellationToken cancellationToken = default
+    );
 }

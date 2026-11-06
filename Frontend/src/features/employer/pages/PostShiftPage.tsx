@@ -11,6 +11,12 @@ import {
 
 const roleIcons = ['☕', '🧾', '👨‍🍳', '⚡', '📦']
 const floorStation = 'Floor Bar & Pour-over'
+const radii = [
+  { km: 1, label: '< 1.0 km', zones: 'Pulchowk campus zone' },
+  { km: 2, label: '< 2.0 km', zones: 'Pulchowk, Patan Dhoka, Sanepa & Kupondole campus zones' },
+  { km: 5, label: '< 5.0 km', zones: 'Jhamsikhel, Patan, Lagankhel & Kupondole campus zones' },
+  { km: 10, label: '< 10.0 km', zones: 'Kathmandu and Patan campus zones' },
+]
 const defaultSkillNames = ['Barista Experience', 'eSewa / FonePay POS', 'Punctual']
 
 const presets = [
@@ -59,6 +65,7 @@ export function PostShiftPage() {
   const [preset, setPreset] = useState(2)
   const [hourlyRateId, setHourlyRateId] = useState<number | null>(null)
   const [skillIds, setSkillIds] = useState<number[]>([])
+  const [radiusKm, setRadiusKm] = useState(2)
   const [skillsReady, setSkillsReady] = useState(false)
   const [shiftId, setShiftId] = useState<number | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -92,6 +99,7 @@ export function PostShiftPage() {
   const rateAmount = selectedRate?.amount ?? 0
   const total = hours * rateAmount * students
   const presetLabel = presets[preset]
+  const selectedRadius = radii.find((item) => item.km === radiusKm) ?? radii[1]
   const listError = rolesQuery.error ?? skillsQuery.error ?? ratesQuery.error
 
   useEffect(() => {
@@ -117,6 +125,7 @@ export function PostShiftPage() {
     setUrgent(false)
     setHourlyRateId(recommended?.id ?? null)
     setSkillIds(skillOptions.filter((item) => defaultSkillNames.includes(item.name)).map((item) => item.id))
+    setRadiusKm(2)
     setShiftId(null)
     setNotice(null)
   }
@@ -138,7 +147,7 @@ export function PostShiftPage() {
         isUrgent: false,
         hourlyRateId,
         skillIds,
-        radiusKm: 2,
+        radiusKm,
       })
       setShiftId(saved.id)
       showNotice('Updated Successfully', 'success')
@@ -168,18 +177,8 @@ export function PostShiftPage() {
   return (
     <div className="font-sans text-slate-900">
       <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-6">
-        <p className="text-xs font-medium text-slate-400">
-          Shop Portal <span className="px-1">/</span> Shifts <span className="px-1">/</span>
-          <span className="text-slate-600"> Post a New Shift</span>
-        </p>
-
-        <div className="mt-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight">Post a Student Shift</h1>
-            <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">
-              24+ Scholars Active Near Pulchowk & Patan
-            </span>
-          </div>
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Post a Student Shift</h1>
           <p className="mt-2 max-w-3xl text-sm font-medium text-slate-500">
             Create an academic clash-free shift opening for verified college scholars in Jhamsikhel & Patan in under 2 minutes.
           </p>
@@ -207,12 +206,6 @@ export function PostShiftPage() {
                     {item.name}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className="cursor-pointer rounded-2xl border border-dashed border-slate-300 px-3 py-3 text-left text-sm font-bold text-slate-500"
-                >
-                  + Custom Role
-                </button>
               </div>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -246,11 +239,7 @@ export function PostShiftPage() {
               </div>
             </Section>
 
-            <Section
-              number="2"
-              title="Zero-Clash Schedule"
-              aside={<span className="font-semibold text-emerald-600">Safe Timetable Sync</span>}
-            >
+            <Section number="2" title="Zero-Clash Schedule">
               <p className="text-xs font-semibold text-slate-500">Quick Timing Presets</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {presets.map((item, index) => (
@@ -270,16 +259,9 @@ export function PostShiftPage() {
                   </button>
                 ))}
               </div>
-
-              <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
-                <p className="text-sm font-extrabold text-emerald-700">100% Conflict-Free Academic Window</p>
-                <p className="mt-1 text-sm font-medium text-emerald-800/80">
-                  This {presetLabel?.time} window guarantees zero lecture clashes for B.E. Pulchowk Campus, Patan Multiple, and Apex College scholars in Ward 3.
-                </p>
-              </div>
             </Section>
 
-            <Section number="3" title="Compensation & Escrow Deposit" aside="Vault Balance: NPR 48,500">
+            <Section number="3" title="Compensation & Escrow Deposit">
               <p className="text-xs font-semibold text-slate-500">Shift Hourly Rate</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {rateOptions.map((item) => (
@@ -293,27 +275,27 @@ export function PostShiftPage() {
                         : 'border border-slate-200 bg-white text-slate-700'
                     }`}
                   >
-                    NPR {item.amount}/hr{item.isRecommended ? ' (Recommended)' : ''}
+                    ₹ {item.amount}/hr{item.isRecommended ? ' (Recommended)' : ''}
                   </button>
                 ))}
               </div>
-              <p className="mt-3 text-xs font-semibold text-emerald-600">Nepal Labor 2074 Compliant (Min NPR 180/hr)</p>
+              <p className="mt-3 text-xs font-semibold text-emerald-600">India Labor 2074 Compliant (Min ₹ 180/hr)</p>
 
               <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-4">
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">Formula Breakdown</p>
                     <p className="mt-1 text-sm font-bold text-slate-700">
-                      {hours} hrs × NPR {rateAmount}/hr × {students} scholar{students === 1 ? '' : 's'}
+                      {hours} hrs × ₹ {rateAmount}/hr × {students} scholar{students === 1 ? '' : 's'}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-semibold text-slate-500">Total Shift Escrow Commitment</p>
-                    <p className="text-2xl font-extrabold text-brand-700">NPR {total.toLocaleString('en-NP')}</p>
+                    <p className="text-2xl font-extrabold text-brand-700">₹ {total.toLocaleString('en-IN')}</p>
                   </div>
                 </div>
                 <p className="mt-3 text-xs font-medium text-slate-500">
-                  Secured via Nepal National Clearinghouse Escrow. Transferred instantly upon shift sign-off.
+                  Secured via India National Clearinghouse Escrow. Transferred instantly upon shift sign-off.
                 </p>
               </div>
             </Section>
@@ -344,9 +326,19 @@ export function PostShiftPage() {
               <div className="mt-4 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-slate-500">Target Scholar Radius</p>
-                  <p className="mt-1 text-sm font-medium text-slate-600">Pulchowk, Patan Dhoka, Sanepa & Kupondole campus zones</p>
+                  <p className="mt-1 text-sm font-medium text-slate-600">{selectedRadius.zones}</p>
                 </div>
-                <span className="rounded-full border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600">&lt; 2.0 km</span>
+                <select
+                  value={radiusKm}
+                  onChange={(event) => setRadiusKm(Number(event.target.value))}
+                  className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600 outline-none"
+                >
+                  {radii.map((item) => (
+                    <option key={item.km} value={item.km}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </Section>
 
@@ -371,12 +363,14 @@ export function PostShiftPage() {
                 Discard Changes
               </button>
             </div>
+            <p className="text-xs font-medium text-slate-500">
+              Save the draft first. Publish uses that saved shift to secure escrow, so the shift cannot go live until the draft is stored.
+            </p>
           </div>
 
           <aside className="space-y-4">
             <article className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                <span>Live Student Feed Preview</span>
+              <div className="text-right text-[11px] font-bold uppercase tracking-wide">
                 <span className="text-emerald-600">Instant Escrow Ready</span>
               </div>
               <div className="mt-4 flex items-start justify-between gap-3">
@@ -387,12 +381,11 @@ export function PostShiftPage() {
                     <p className="text-xs font-medium text-slate-500">Jhamsikhel, Ward 3 · 0.8km away</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-brand-100 px-2 py-1 text-[10px] font-bold text-brand-700">Micro-Shift</span>
               </div>
               <h2 className="mt-4 text-xl font-extrabold tracking-tight">{selectedRole?.name ?? 'Select a role'}</h2>
               <p className="mt-1 text-2xl font-extrabold text-brand-700">
-                NPR {total.toLocaleString('en-NP')}{' '}
-                <span className="text-sm font-semibold text-slate-400">(NPR {rateAmount}/hr × {hours}hrs)</span>
+                ₹ {total.toLocaleString('en-IN')}{' '}
+                <span className="text-sm font-semibold text-slate-400">(₹ {rateAmount}/hr × {hours}hrs)</span>
               </p>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
@@ -430,7 +423,7 @@ export function PostShiftPage() {
           />
           <FooterColumn
             title="Legal & Tax Compliance"
-            items={['PAN / VAT Registration Sync', 'Nepal Labor Act 2074 Standards', 'Max 20hr/Week Student Guarantee', 'TDS & Automated Tax Invoicing']}
+            items={['PAN / VAT Registration Sync', 'India Labor Act 2074 Standards', 'Max 20hr/Week Student Guarantee', 'TDS & Automated Tax Invoicing']}
           />
           <FooterColumn
             title="Valley Coverage Zones"
@@ -439,7 +432,7 @@ export function PostShiftPage() {
         </div>
         <div className="border-t border-slate-100">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 text-[11px] font-medium text-slate-400 lg:px-6">
-            <p>© 2026 EarnMate. Registered with Government of Nepal Ministry of Industry, Commerce & Supplies.</p>
+            <p>© 2026 EarnMate. Registered with Government of India Ministry of Industry, Commerce & Supplies.</p>
             <p>Privacy Policy · Employer Terms · Help Center</p>
           </div>
         </div>

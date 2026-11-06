@@ -35,6 +35,18 @@ public class EmployerProfileRepository : Repository<EmployerProfile>, IEmployerP
         return Set.AnyAsync(profile => profile.PanNumber == panNumber, cancellationToken);
     }
 
+    public Task<bool> PanTakenByOtherAsync(
+        string panNumber,
+        int userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Set.AnyAsync(
+            profile => profile.PanNumber == panNumber && profile.UserId != userId,
+            cancellationToken
+        );
+    }
+
     public Task<EmployerProfileResponse?> GetByUserIdAsync(
         int userId,
         CancellationToken cancellationToken = default
@@ -52,7 +64,9 @@ public class EmployerProfileRepository : Repository<EmployerProfile>, IEmployerP
                 OwnerName = profile.OwnerName,
                 Email = user.Email,
                 Phone = user.PhoneE164,
+                BusinessCategoryId = profile.BusinessCategoryId,
                 CategoryName = category.Name,
+                HubId = profile.HubId,
                 HubName = hub.Name,
                 PanNumber = profile.PanNumber,
             }

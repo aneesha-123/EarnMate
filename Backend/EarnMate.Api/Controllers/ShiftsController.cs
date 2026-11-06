@@ -58,6 +58,18 @@ public class ShiftsController : ControllerBase
         );
     }
 
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<List<EmployerShiftSummary>>.Fail("Login is required."));
+        }
+
+        var shifts = await _shifts.ListAsync(employerUserId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<EmployerShiftSummary>>.Ok(shifts));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
     {
@@ -73,6 +85,45 @@ public class ShiftsController : ControllerBase
         }
 
         return Ok(ApiResponse<ShiftResponse>.Ok(shift));
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        SaveShiftRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var validation = await _validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return BadRequest(
+                ApiResponse<ShiftResponse>.Fail(
+                    "Validation failed",
+                    validation.Errors.Select(error => error.ErrorMessage)
+                )
+            );
+        }
+
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<ShiftResponse>.Fail("Login is required."));
+        }
+
+        var result = await _shifts.UpdateAsync(employerUserId, id, request, cancellationToken);
+        if (result.NotFound)
+        {
+            return NotFound(ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift was not found."));
+        }
+
+        if (!result.Succeeded || result.Data is null)
+        {
+            return BadRequest(
+                ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift could not be updated.")
+            );
+        }
+
+        return Ok(ApiResponse<ShiftResponse>.Ok(result.Data, "Shift updated"));
     }
 
     [HttpPost("{id:int}/publish")]

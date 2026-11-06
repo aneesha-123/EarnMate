@@ -156,6 +156,13 @@ public class CandidateListController : ControllerBase
             );
         }
 
+        if (result.Updated == 4)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("The student has not accepted this offer yet.")
+            );
+        }
+
         if (result.Updated == 3)
         {
             return BadRequest(ApiResponse<object>.Fail("This shift already has enough students."));
@@ -170,6 +177,52 @@ public class CandidateListController : ControllerBase
                     escrowAmount = result.EscrowAmount,
                 },
                 "Wage placed in escrow."
+            )
+        );
+    }
+
+    [HttpGet("{id:int}/qr")]
+    public async Task<IActionResult> Qr(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _candidates.GetQrAsync(employerUserId, id, cancellationToken);
+        if (result is null)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        return Ok(ApiResponse<CandidateQrResult>.Ok(result));
+    }
+
+    [HttpPost("{id:int}/qr")]
+    public async Task<IActionResult> GenerateQr(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var (status, qr) = await _candidates.IssueQrAsync(employerUserId, id, cancellationToken);
+        if (status == CandidateQrIssueStatus.Missing)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        if (status == CandidateQrIssueStatus.NotHired || qr is null)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("Lock the wage before generating a QR code.")
+            );
+        }
+
+        return Ok(
+            ApiResponse<CandidateQrResult>.Ok(
+                qr,
+                qr.Created ? "QR code generated." : "QR code is ready."
             )
         );
     }

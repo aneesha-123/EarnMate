@@ -25,6 +25,7 @@ export type CandidateListItem = {
   statusName: string
   appliedAt: string
   shiftId: number
+  acceptedAt?: string | null
 }
 
 export type CandidateListResult = {
@@ -96,6 +97,28 @@ export function hireCandidate(id: number) {
   return readData(
     apiClient.post<ApiResponse<CandidateAction>>(apiRoutes.employer.hire(id)),
     'Wage could not be placed in escrow.',
+  )
+}
+
+export type CandidateQr = {
+  generated: boolean
+  created: boolean
+  token: string | null
+  studentName: string
+  shiftTitle: string
+}
+
+export function getCandidateQr(id: number) {
+  return readData(
+    apiClient.get<ApiResponse<CandidateQr>>(apiRoutes.employer.qr(id)),
+    'QR code could not be loaded.',
+  )
+}
+
+export function generateCandidateQr(id: number) {
+  return readData(
+    apiClient.post<ApiResponse<CandidateQr>>(apiRoutes.employer.qr(id)),
+    'QR code could not be generated.',
   )
 }
 

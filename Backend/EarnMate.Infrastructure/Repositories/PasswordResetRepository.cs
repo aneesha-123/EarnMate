@@ -2,6 +2,7 @@ using EarnMate.Application.Contracts;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using static Org.BouncyCastle.Crypto.Engines.SM2Engine;
 
 namespace EarnMate.Infrastructure.Repositories;
 
@@ -13,7 +14,7 @@ public class PasswordResetRepository : IPasswordResetRepository
     {
         _db = db;
     }
-
+    //an older code or reset token cannot be used again.
     public async Task InvalidateActiveForUserAsync(
         int userId,
         CancellationToken cancellationToken = default

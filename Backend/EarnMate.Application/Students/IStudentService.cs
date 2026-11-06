@@ -8,4 +8,10 @@ public interface IStudentService
         int userId,
         CancellationToken cancellationToken = default
     );
+
+    Task<UpdateStudentProfileResult> UpdateMyProfileAsync(
+        int userId,
+        UpdateStudentProfileRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

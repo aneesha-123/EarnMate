@@ -2,17 +2,18 @@
 @source "./**/*.{tsx,ts}";
 
 @theme {
-  /* Navy corporate palette (sample dashboard style) */
-  --font-sans: "Outfit", "Manrope", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-display: "Outfit", "Manrope", system-ui, sans-serif;
-  --color-brand-50: #e8eef8;
-  --color-brand-100: #d5e0f0;
-  --color-brand-500: #1a4a8c;
-  --color-brand-600: #123b7a;
-  --color-brand-700: #0b1f4d;
-  --color-surface: #eef2f7;
-  --color-ink: #0b1f4d;
-  --color-muted: #64748b;
+  /* Fresh Teal */
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Manrope", "Inter", system-ui, sans-serif;
+  --font-script: "Caveat", cursive;
+  --color-brand-50: #e8f8f4;
+  --color-brand-100: #d1f3ea;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0f9d8a;
+  --color-brand-700: #0f766e;
+  --color-surface: #f3fbf8;
+  --color-ink: #134e4a;
+  --color-muted: #5f7a76;
 }
 
 @layer base {
@@ -20,6 +21,13 @@
     font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-surface);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
   }
 
   button,

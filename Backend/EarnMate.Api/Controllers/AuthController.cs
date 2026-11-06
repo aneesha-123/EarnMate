@@ -170,16 +170,26 @@ public class AuthController : ControllerBase
             );
         }
 
-        await _auth.ForgotPasswordAsync(request.Contact, cancellationToken);
+        var result = await _auth.ForgotPasswordAsync(request.Contact, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    result.Error ?? "No account found with this email or phone number."
+                )
+            );
+        }
+
         return Ok(
             ApiResponse<object>.Ok(
                 new { },
-                "If an account exists, a reset code was sent. Check the API log in local development."
+                "If an account exists for that email, a reset code was sent."
             )
         );
     }
 
     [HttpPost("resend-reset-code")]
+    [HttpPost("resend-reset-otp")]
     public async Task<IActionResult> ResendResetCode(
         ResendResetCodeRequest request,
         CancellationToken cancellationToken
@@ -207,12 +217,13 @@ public class AuthController : ControllerBase
         return Ok(
             ApiResponse<object>.Ok(
                 new { },
-                "If an account exists, a new reset code was sent. Check the API log in local development."
+                "If an account exists for that email, a reset code was sent."
             )
         );
     }
 
     [HttpPost("verify-reset-code")]
+    [HttpPost("verify-reset-otp")]
     public async Task<IActionResult> VerifyResetCode(
         VerifyResetCodeRequest request,
         CancellationToken cancellationToken

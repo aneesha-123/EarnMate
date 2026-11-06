@@ -1,5 +1,4 @@
-﻿using System.Security.Cryptography;
-using AutoMapper;
+﻿using AutoMapper;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
@@ -8,6 +7,8 @@ using EarnMate.Domain.Entities.Employer;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace EarnMate.Application.Auth
 {
@@ -343,57 +344,46 @@ namespace EarnMate.Application.Auth
             _logger.LogInformation("Logout succeeded. UserId {UserId}", existing.UserId);
         }
 
-        public async Task<PasswordResetResult> ForgotPasswordAsync(
+        public Task<PasswordResetResult> ForgotPasswordAsync(
             string contact,
             CancellationToken cancellationToken = default
         )
         {
-            var normalized = contact.Trim();
-            var user = await FindByContactAsync(normalized, cancellationToken);
-
-            if (user is not null && user.IsActive)
-            {
-                await IssuePasswordResetCodeAsync(user, normalized, cancellationToken);
-                _logger.LogInformation("Password reset requested. UserId {UserId}", user.Id);
-            }
-            else
-            {
-                _logger.LogWarning("Password reset requested for unknown or inactive contact.");
-            }
-
-            return new PasswordResetResult { Succeeded = true };
+            return RequestResetCodeAsync(contact, cancellationToken);
         }
 
-        public async Task<PasswordResetResult> ResendResetCodeAsync(
+        public Task<PasswordResetResult> ResendResetCodeAsync(
             string contact,
             CancellationToken cancellationToken = default
         )
         {
-            var normalized = contact.Trim();
-            var user = await FindByContactAsync(normalized, cancellationToken);
+            return RequestResetCodeAsync(contact, cancellationToken);
+        }
 
+        private async Task<PasswordResetResult> RequestResetCodeAsync(
+            string contact,
+            CancellationToken cancellationToken
+        )
+        {
+            var email = contact.Trim();
+            var user = await _user.GetByEmailAsync(email, cancellationToken);
             if (user is null || !user.IsActive)
             {
-                _logger.LogWarning("Password reset resend requested for unknown or inactive contact.");
-                return new PasswordResetResult { Succeeded = true };
-            }
-
-            var latest = await _passwordResets.GetLatestForUserAsync(user.Id, cancellationToken);
-            if (latest is null)
-            {
+                _logger.LogInformation("Password reset request processed.");
                 return new PasswordResetResult
                 {
                     Succeeded = false,
-                    Error = "Request a reset code first.",
+                    Error = "Invalid email id.",
                 };
             }
 
-            // UI enforces the 60s resend timer; backend always issues a fresh code.
-            await IssuePasswordResetCodeAsync(user, normalized, cancellationToken);
-            _logger.LogInformation("Password reset code resent. UserId {UserId}", user.Id);
+            await IssuePasswordResetCodeAsync(user, email, cancellationToken);
+            _logger.LogInformation("Password reset requested. UserId {UserId}", user.Id);
             return new PasswordResetResult { Succeeded = true };
         }
 
+        //which cancels any older reset, stores a hashed 6-digit code
+        //that expires in 5 minutes, and emails that code.
         private async Task IssuePasswordResetCodeAsync(
             User user,
             string contact,
@@ -403,12 +393,17 @@ namespace EarnMate.Application.Auth
             await _passwordResets.InvalidateActiveForUserAsync(user.Id, cancellationToken);
 
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            _logger.LogInformation(
+                "Password reset code for UserId {UserId} is {Code}",
+                user.Id,
+                code
+            );
             await _passwordResets.AddAsync(
                 new PasswordReset
                 {
                     UserId = user.Id,
                     CodeHash = RefreshTokenFactory.Hash(code),
-                    ExpiresAt = DateTime.UtcNow.AddMinutes(10),
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(5),
                     CreateAt = DateTime.UtcNow,
                 },
                 cancellationToken
@@ -423,7 +418,7 @@ namespace EarnMate.Application.Auth
             CancellationToken cancellationToken = default
         )
         {
-            var user = await FindByContactAsync(contact.Trim(), cancellationToken);
+            var user = await _user.GetByEmailAsync(contact.Trim(), cancellationToken);
             if (user is null || !user.IsActive)
             {
                 return new PasswordResetResult
@@ -437,7 +432,7 @@ namespace EarnMate.Application.Auth
                 user.Id,
                 cancellationToken
             );
-            if (reset is null)
+            if (reset is null || reset.CodeVerified)
             {
                 return new PasswordResetResult
                 {
@@ -514,6 +509,7 @@ namespace EarnMate.Application.Auth
 
             user.PasswordHash = _hasher.HashPassword(user, password);
             user.UpdatedAt = DateTime.UtcNow;
+            await _passwordResets.InvalidateActiveForUserAsync(user.Id, cancellationToken);
             reset.UsedAt = DateTime.UtcNow;
 
             await _passwordResets.SaveChangesAsync(cancellationToken);
@@ -522,19 +518,6 @@ namespace EarnMate.Application.Auth
 
             _logger.LogInformation("Password reset completed. UserId {UserId}", user.Id);
             return new PasswordResetResult { Succeeded = true };
-        }
-
-        private async Task<User?> FindByContactAsync(
-            string contact,
-            CancellationToken cancellationToken
-        )
-        {
-            if (contact.Contains('@'))
-            {
-                return await _user.GetByEmailAsync(contact, cancellationToken);
-            }
-
-            return await _user.GetByPhoneAsync(contact, cancellationToken);
         }
 
         private RegisterResult Registered(int userId)
