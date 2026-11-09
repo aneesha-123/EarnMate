@@ -57,6 +57,8 @@ namespace EarnMate.Infrastructure
             services.AddScoped<ICandidateListService, CandidateListService>();
             services.AddScoped<IStudentApplicationRepository, StudentApplicationRepository>();
             services.AddScoped<IStudentApplicationService, StudentApplicationService>();
+            services.AddScoped<IEmployerRosterRepository, EmployerRosterRepository>();
+            services.AddScoped<IEmployerRosterService, EmployerRosterService>();
             services.AddScoped<IValidator<SaveShiftRequest>, SaveShiftRequestValidator>();
             services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordRequestValidator>();
             services.AddScoped<

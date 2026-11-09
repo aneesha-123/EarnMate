@@ -9,6 +9,7 @@ import { SearchJobsPage } from './features/student/pages/SearchJobsPage'
 import { StudentApplicationsPage } from './features/student/pages/StudentApplicationsPage'
 import { EmployerLayout } from './features/employer/pages/EmployerLayout'
 import { EmployerProfilePage } from './features/employer/pages/EmployerProfilePage'
+import { EmployerRosterPage } from './features/employer/pages/EmployerRosterPage'
 import { EmployerSectionPage } from './features/employer/pages/EmployerSectionPage'
 import { PostShiftPage } from './features/employer/pages/PostShiftPage'
 import { EmployerShiftListPage } from './features/employer/pages/EmployerShiftListPage'
@@ -39,7 +40,7 @@ export default function App() {
           <Route path="/employer/post-shift" element={<PostShiftPage />} />
           <Route path="/employer/shifts" element={<EmployerShiftListPage />} />
           <Route path="/employer/shifts/:shiftId/edit" element={<EditShiftPage />} />
-          <Route path="/employer/roster" element={<EmployerSectionPage title="Manage Roster" />} />
+          <Route path="/employer/roster" element={<EmployerRosterPage />} />
           <Route path="/employer/candidates" element={<EmployerCandidatesPage />} />
           <Route path="/employer/messages" element={<EmployerSectionPage title="Messages" />} />
           <Route path="/employer/escrow" element={<EmployerSectionPage title="Escrow Vault" />} />

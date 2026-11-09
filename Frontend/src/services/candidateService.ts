@@ -108,6 +108,7 @@ export type CandidateQr = {
   shiftTitle: string
 }
 
+// GET the saved QR. generated=false means the hire exists but no code has been created.
 export function getCandidateQr(id: number) {
   return readData(
     apiClient.get<ApiResponse<CandidateQr>>(apiRoutes.employer.qr(id)),
@@ -115,10 +116,19 @@ export function getCandidateQr(id: number) {
   )
 }
 
+// POST a new QR. A second call returns the same token with created=false.
 export function generateCandidateQr(id: number) {
   return readData(
     apiClient.post<ApiResponse<CandidateQr>>(apiRoutes.employer.qr(id)),
     'QR code could not be generated.',
+  )
+}
+
+// POST a replacement QR. The previous token can no longer be scanned.
+export function regenerateCandidateQr(id: number) {
+  return readData(
+    apiClient.post<ApiResponse<CandidateQr>>(apiRoutes.employer.regenerateQr(id)),
+    'QR code could not be regenerated.',
   )
 }
 

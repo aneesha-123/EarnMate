@@ -125,3 +125,24 @@ export async function acceptOffer(applicationId: number): Promise<{ id: number; 
 
   return response.data.data
 }
+
+export type StudentApplicationQr = {
+  generated: boolean
+  created: boolean
+  token: string | null
+  studentName: string
+  shiftTitle: string
+}
+
+// GET the shop-generated QR for a hired application.
+export async function getStudentApplicationQr(applicationId: number): Promise<StudentApplicationQr> {
+  const response = await apiClient.get<ApiResponse<StudentApplicationQr>>(
+    apiRoutes.students.applicationQr(applicationId),
+  )
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'QR code could not be loaded.')
+  }
+
+  return response.data.data
+}

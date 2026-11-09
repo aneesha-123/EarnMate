@@ -136,6 +136,26 @@ public class StudentsController : ControllerBase
         return Ok(ApiResponse<StudentApplicationListResult>.Ok(result));
     }
 
+    // Look up the QR for one hired application. Does not create a code.
+    // generated=false means the student is hired but the shop has not generated a QR yet.
+    [HttpGet("applications/{id:int}/qr")]
+    public async Task<IActionResult> ApplicationQr(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var result = await _applications.GetQrAsync(studentUserId, id, cancellationToken);
+        // Null means this application is not this student's, or the student is not hired.
+        if (result is null)
+        {
+            return NotFound(ApiResponse<object>.Fail("Application was not found."));
+        }
+
+        return Ok(ApiResponse<CandidateQrResult>.Ok(result));
+    }
+
     [HttpPost("applications/{id:int}/accept")]
     public async Task<IActionResult> OfferAccept(int id, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using EarnMate.Application.Candidates;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 
@@ -6,10 +7,15 @@ namespace EarnMate.Application.Students;
 public class StudentApplicationService : IStudentApplicationService
 {
     private readonly IStudentApplicationRepository _applications;
+    private readonly ICheckInTokenProtector _tokens;
 
-    public StudentApplicationService(IStudentApplicationRepository applications)
+    public StudentApplicationService(
+        IStudentApplicationRepository applications,
+        ICheckInTokenProtector tokens
+    )
     {
         _applications = applications;
+        _tokens = tokens;
     }
 
     public Task<StudentApplyResult> ApplyAsync(
@@ -62,5 +68,49 @@ public class StudentApplicationService : IStudentApplicationService
         }
 
         return _applications.OfferAcceptAsync(studentUserId, applicationId, cancellationToken);
+    }
+
+    // GET /applications/{id}/qr. Hired applications with no row return generated=false and no token.
+    public async Task<CandidateQrResult?> GetQrAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var context = await _applications.GetQrContextAsync(
+            studentUserId,
+            applicationId,
+            cancellationToken
+        );
+        // Status 4 and HiredAt are set together when the wage is placed in escrow.
+        if (context is null || context.Status != 4 || context.HiredAt is null)
+        {
+            return null;
+        }
+
+        var protectedToken = await _applications.GetCheckInProtectedTokenAsync(
+            studentUserId,
+            applicationId,
+            cancellationToken
+        );
+        var shiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "Shift" : context.RoleName;
+        if (protectedToken is null)
+        {
+            return new CandidateQrResult
+            {
+                Generated = false,
+                StudentName = context.FullName,
+                ShiftTitle = shiftTitle,
+            };
+        }
+
+        return new CandidateQrResult
+        {
+            Generated = true,
+            Created = false,
+            Token = _tokens.Unprotect(protectedToken),
+            StudentName = context.FullName,
+            ShiftTitle = shiftTitle,
+        };
     }
 }

@@ -48,19 +48,33 @@ public interface ICandidateListRepository
         CancellationToken cancellationToken = default
     );
 
+    // Hired-student facts for this employer's application: ids, status, name, shift title.
     Task<CandidateQrContextRow?> GetQrContextAsync(
         int employerUserId,
         int applicationId,
         CancellationToken cancellationToken = default
     );
 
+    // Encrypted token for an existing QR. Null when Generate QR has not been used.
     Task<string?> GetCheckInProtectedTokenAsync(
         int employerUserId,
         int applicationId,
         CancellationToken cancellationToken = default
     );
 
+    // Stores the hash and the encrypted token. Returns false if this application already has a QR.
     Task<bool> SaveCheckInCodeAsync(
+        int employerUserId,
+        int studentUserId,
+        int shiftId,
+        int applicationId,
+        string tokenHash,
+        string protectedToken,
+        CancellationToken cancellationToken = default
+    );
+
+    // Replaces the token for an existing QR, or creates one if missing. Old scans stop working.
+    Task<bool> ReplaceCheckInCodeAsync(
         int employerUserId,
         int studentUserId,
         int shiftId,

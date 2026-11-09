@@ -107,4 +107,51 @@ public class StudentApplicationRepository : IStudentApplicationRepository
 
         return rows.FirstOrDefault()?.Updated ?? 0;
     }
+
+    public async Task<CandidateQrContextRow?> GetQrContextAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db.Set<CandidateQrContextRow>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT
+                    a.Id AS ApplicationId,
+                    a.ShiftId,
+                    a.StudentUserId,
+                    a.Status,
+                    a.HiredAt,
+                    sp.FullName,
+                    COALESCE(role.Name, s.CustomRoleName) AS RoleName
+                FROM dbo.ShiftApplication AS a
+                INNER JOIN dbo.Shift AS s
+                    ON s.Id = a.ShiftId
+                INNER JOIN dbo.StudentProfile AS sp
+                    ON sp.UserId = a.StudentUserId
+                LEFT JOIN dbo.ShiftRoles AS role
+                    ON role.Id = s.ShiftRoleId
+                WHERE a.Id = {applicationId}
+                  AND a.StudentUserId = {studentUserId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault();
+    }
+
+    public async Task<string?> GetCheckInProtectedTokenAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await _db.ShiftCheckInCodes
+            .AsNoTracking()
+            .Where(code => code.StudentUserId == studentUserId && code.ApplicationId == applicationId)
+            .Select(code => code.ProtectedToken)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

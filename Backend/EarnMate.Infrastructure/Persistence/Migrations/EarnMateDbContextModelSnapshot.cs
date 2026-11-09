@@ -723,6 +723,52 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftAttendance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CheckedInAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CheckedInByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CheckedOutByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique();
+
+                    b.HasIndex("EmployerUserId", "ShiftId", "StudentUserId")
+                        .IsUnique();
+
+                    b.ToTable("ShiftAttendance", (string)null);
+                });
+
             modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftCheckInCode", b =>
                 {
                     b.Property<int>("Id")
@@ -1193,6 +1239,27 @@ namespace EarnMate.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("EarnMate.Domain.Entities.Employer.EmployerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EarnMate.Domain.Entities.Shift.ShiftAttendance", b =>
+                {
+                    b.HasOne("EarnMate.Domain.Entities.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("EmployerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EarnMate.Domain.Entities.Shift.Shift", null)
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

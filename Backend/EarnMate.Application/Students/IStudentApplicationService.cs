@@ -21,4 +21,11 @@ public interface IStudentApplicationService
         int applicationId,
         CancellationToken cancellationToken = default
     );
+
+    // Read the QR for a hired application. Does not create one.
+    Task<CandidateQrResult?> GetQrAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
 }

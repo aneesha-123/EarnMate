@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toDataURL } from 'qrcode'
 import { AppHeader } from '../../../Components/layout/AppHeader'
 import { readApiError } from '../../../services/authService'
 import {
   acceptOffer,
   getMyProfile,
+  getStudentApplicationQr,
   getStudentApplications,
   type StudentApplicationListItem,
 } from '../../../services/studentService'
@@ -80,6 +82,9 @@ export function StudentApplicationsPage() {
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [reviewOfferId, setReviewOfferId] = useState<number | null>(null)
   const [offerError, setOfferError] = useState<{ id: number; message: string } | null>(null)
+  const [qrOpenId, setQrOpenId] = useState<number | null>(null)
+  const [qrImage, setQrImage] = useState('')
+  const [qrError, setQrError] = useState('')
 
   const listQuery = useQuery({
     queryKey: ['student-applications', tab, appliedKeyword, page],
@@ -91,6 +96,43 @@ export function StudentApplicationsPage() {
         pageSize,
       }),
   })
+
+  const qrQuery = useQuery({
+    queryKey: ['student-application-qr', qrOpenId],
+    queryFn: () => getStudentApplicationQr(qrOpenId as number),
+    enabled: qrOpenId != null,
+  })
+
+  useEffect(() => {
+    const token = qrQuery.data?.token
+    if (qrOpenId == null || !qrQuery.data?.generated || !token) {
+      setQrImage('')
+      return
+    }
+    let cancelled = false
+    toDataURL(token, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrImage(url)
+      })
+      .catch(() => {
+        if (!cancelled) setQrError('QR code could not be drawn.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [qrOpenId, qrQuery.data?.generated, qrQuery.data?.token])
+
+  useEffect(() => {
+    if (qrQuery.isError) {
+      setQrError(readApiError(qrQuery.error) || 'QR code could not be loaded.')
+      return
+    }
+    if (qrQuery.isSuccess && !qrQuery.data.generated) {
+      setQrError('')
+      return
+    }
+    if (qrQuery.isSuccess) setQrError('')
+  }, [qrQuery.isError, qrQuery.isSuccess, qrQuery.error, qrQuery.data])
 
   const accept = useMutation({
     mutationFn: acceptOffer,
@@ -113,11 +155,24 @@ export function StudentApplicationsPage() {
     setNotice(message)
   }
 
+  function toggleQr(id: number) {
+    if (qrOpenId === id) {
+      setQrOpenId(null)
+      setQrError('')
+      setQrImage('')
+      return
+    }
+    setQrError('')
+    setQrImage('')
+    setQrOpenId(id)
+  }
+
   function renderCard(item: StudentApplicationListItem) {
     const step = pipelineStep(item.statusName)
     const hours = hoursLabel(item.startsAt, item.endsAt)
     const open = expandedId === item.id
     const reviewOpen = reviewOfferId === item.id
+    const qrOpen = qrOpenId === item.id
     const accepting = accept.isPending && accept.variables === item.id
     const skills = item.skillNames.split(',').map((name) => name.trim()).filter(Boolean)
     const pay = paymentAmount(item.startsAt, item.endsAt, item.hourlyRateAmount)
@@ -257,10 +312,20 @@ export function StudentApplicationsPage() {
           <button
             type="button"
             onClick={() => setExpandedId(open ? null : item.id)}
-            className="cursor-pointer rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"
+            className="cursor-pointer rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700"
           >
             {open ? 'Hide Shop Details' : 'View Shop Details'}
           </button>
+          {item.statusName === 'hired' && (
+            <button
+              type="button"
+              disabled={qrOpen && qrQuery.isPending}
+              onClick={() => toggleQr(item.id)}
+              className="cursor-pointer rounded-xl border border-brand-600 bg-brand-600 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {qrOpen && qrQuery.isPending ? 'Loading...' : qrOpen ? 'Hide QR Code' : 'View QR Code'}
+            </button>
+          )}
           {showPipeline(item.statusName) && (
             <button
               type="button"
@@ -271,6 +336,35 @@ export function StudentApplicationsPage() {
             </button>
           )}
         </div>
+
+        {item.statusName === 'hired' && qrOpen && (
+          <div className="mt-3 rounded-xl border border-brand-100 bg-brand-50 px-3 py-3 text-center">
+            {qrQuery.isPending && (
+              <p className="text-xs font-semibold text-slate-500">Loading QR code.</p>
+            )}
+            {qrError && <p className="text-xs font-semibold text-rose-600">{qrError}</p>}
+            {!qrQuery.isPending && !qrError && qrQuery.data && !qrQuery.data.generated && (
+              <p className="text-xs font-semibold text-slate-600">
+                QR code is not ready yet. Wait for the shop to generate it.
+              </p>
+            )}
+            {!qrQuery.isPending && !qrError && qrQuery.data?.generated && (
+              <>
+                {qrImage ? (
+                  <img src={qrImage} alt="" className="mx-auto h-40 w-40" />
+                ) : (
+                  <p className="text-xs font-semibold text-slate-500">Preparing QR code.</p>
+                )}
+                <p className="mt-2 text-sm font-extrabold text-slate-900">
+                  {qrQuery.data.studentName || profileQuery.data?.fullName || 'Student'}
+                </p>
+                <p className="text-xs font-semibold text-slate-500">
+                  {qrQuery.data.shiftTitle || item.roleName || 'Shift'}
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </article>
     )
   }

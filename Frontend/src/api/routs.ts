@@ -18,6 +18,7 @@ export const apiRoutes = {
         me:'/api/v1/students/me',
         applications:'/api/v1/students/applications',
         acceptApplication: (id: number) => `/api/v1/students/applications/${id}/accept`,
+        applicationQr: (id: number) => `/api/v1/students/applications/${id}/qr`,
     },
     employer:{
         me:'/api/v1/employer/me',
@@ -27,8 +28,11 @@ export const apiRoutes = {
         offer: (id: number) => `/api/v1/employer/candidates/${id}/offer`,
         hire: (id: number) => `/api/v1/employer/candidates/${id}/hire`,
         qr: (id: number) => `/api/v1/employer/candidates/${id}/qr`,
+        regenerateQr: (id: number) => `/api/v1/employer/candidates/${id}/qr/regenerate`,
         decline: (id: number) => `/api/v1/employer/candidates/${id}/decline`,
         invite: '/api/v1/employer/candidates/invite',
+        roster: '/api/v1/employer/roster',
+        rosterScan: '/api/v1/employer/roster/scan',
     },
     shifts: {
     list: '/api/v1/shifts',

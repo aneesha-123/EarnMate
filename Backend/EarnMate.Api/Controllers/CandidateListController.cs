@@ -181,6 +181,9 @@ public class CandidateListController : ControllerBase
         );
     }
 
+    // Look up the QR for one hired application. Does not create a code.
+    // generated=false means the student is hired but no QR exists yet.
+    // generated=true returns the same token so the page can draw View QR.
     [HttpGet("{id:int}/qr")]
     public async Task<IActionResult> Qr(int id, CancellationToken cancellationToken)
     {
@@ -190,6 +193,7 @@ public class CandidateListController : ControllerBase
         }
 
         var result = await _candidates.GetQrAsync(employerUserId, id, cancellationToken);
+        // Null means this application is not this employer's, or the student is not hired.
         if (result is null)
         {
             return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
@@ -198,6 +202,8 @@ public class CandidateListController : ControllerBase
         return Ok(ApiResponse<CandidateQrResult>.Ok(result));
     }
 
+    // Create one QR for this hired student and shift. A second call returns the existing code.
+    // The QR image contains only a random token. StudentId, ShiftId, and EmployerId stay on the row.
     [HttpPost("{id:int}/qr")]
     public async Task<IActionResult> GenerateQr(int id, CancellationToken cancellationToken)
     {
@@ -212,6 +218,7 @@ public class CandidateListController : ControllerBase
             return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
         }
 
+        // Hire (Confirm & Place in Escrow) must succeed before a QR can be created.
         if (status == CandidateQrIssueStatus.NotHired || qr is null)
         {
             return BadRequest(
@@ -219,12 +226,38 @@ public class CandidateListController : ControllerBase
             );
         }
 
+        // Created is true only for the first save. A repeat request says the code is already ready.
         return Ok(
             ApiResponse<CandidateQrResult>.Ok(
                 qr,
                 qr.Created ? "QR code generated." : "QR code is ready."
             )
         );
+    }
+
+    // Replace the QR token for a hired student. The previous code can no longer be scanned.
+    [HttpPost("{id:int}/qr/regenerate")]
+    public async Task<IActionResult> RegenerateQr(int id, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var (status, qr) = await _candidates.RegenerateQrAsync(employerUserId, id, cancellationToken);
+        if (status == CandidateQrIssueStatus.Missing)
+        {
+            return NotFound(ApiResponse<object>.Fail("Candidate was not found."));
+        }
+
+        if (status == CandidateQrIssueStatus.NotHired || qr is null)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("Lock the wage before regenerating a QR code.")
+            );
+        }
+
+        return Ok(ApiResponse<CandidateQrResult>.Ok(qr, "QR code regenerated."));
     }
 
     [HttpPost("{id:int}/decline")]

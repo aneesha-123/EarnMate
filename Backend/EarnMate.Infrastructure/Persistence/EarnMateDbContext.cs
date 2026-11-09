@@ -33,6 +33,7 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<Shift> Shifts => Set<Shift>();
         public DbSet<ShiftSkill> ShiftSkills => Set<ShiftSkill>();
         public DbSet<ShiftCheckInCode> ShiftCheckInCodes => Set<ShiftCheckInCode>();
+        public DbSet<ShiftAttendance> ShiftAttendances => Set<ShiftAttendance>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

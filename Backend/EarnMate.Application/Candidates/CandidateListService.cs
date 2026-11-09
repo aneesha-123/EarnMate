@@ -111,6 +111,7 @@ public class CandidateListService : ICandidateListService
         return _candidates.InviteAsync(employerUserId, studentUserId, shiftId, cancellationToken);
     }
 
+    // GET /qr. Hired applications with no row return generated=false and no token.
     public async Task<CandidateQrResult?> GetQrAsync(
         int employerUserId,
         int applicationId,
@@ -118,6 +119,7 @@ public class CandidateListService : ICandidateListService
     )
     {
         var context = await _candidates.GetQrContextAsync(employerUserId, applicationId, cancellationToken);
+        // Status 4 and HiredAt are set together when the wage is placed in escrow.
         if (context is null || context.Status != 4 || context.HiredAt is null)
         {
             return null;
@@ -141,6 +143,7 @@ public class CandidateListService : ICandidateListService
         return Open(context, protectedToken, created: false);
     }
 
+    // POST /qr. Creates the token once, then always returns that same code.
     public async Task<(CandidateQrIssueStatus Status, CandidateQrResult? Qr)> IssueQrAsync(
         int employerUserId,
         int applicationId,
@@ -168,6 +171,7 @@ public class CandidateListService : ICandidateListService
             return (CandidateQrIssueStatus.Ready, Open(context, existing, created: false));
         }
 
+        // 32 random bytes. This plain value is the only text encoded in the QR image.
         var token = RefreshTokenFactory.CreatePlainToken();
         var saved = await _candidates.SaveCheckInCodeAsync(
             employerUserId,
@@ -178,6 +182,7 @@ public class CandidateListService : ICandidateListService
             _tokens.Protect(token),
             cancellationToken
         );
+        // Unique indexes can reject a second insert. Return the row that won the race.
         if (!saved)
         {
             var stored = await _candidates.GetCheckInProtectedTokenAsync(
@@ -203,6 +208,53 @@ public class CandidateListService : ICandidateListService
         });
     }
 
+    // POST /qr/regenerate. Always creates a fresh token for a hired student.
+    public async Task<(CandidateQrIssueStatus Status, CandidateQrResult? Qr)> RegenerateQrAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var context = await _candidates.GetQrContextAsync(employerUserId, applicationId, cancellationToken);
+        if (context is null)
+        {
+            return (CandidateQrIssueStatus.Missing, null);
+        }
+
+        if (context.Status != 4 || context.HiredAt is null)
+        {
+            return (CandidateQrIssueStatus.NotHired, null);
+        }
+
+        var token = RefreshTokenFactory.CreatePlainToken();
+        var replaced = await _candidates.ReplaceCheckInCodeAsync(
+            employerUserId,
+            context.StudentUserId,
+            context.ShiftId,
+            context.ApplicationId,
+            RefreshTokenFactory.Hash(token),
+            _tokens.Protect(token),
+            cancellationToken
+        );
+        if (!replaced)
+        {
+            return (CandidateQrIssueStatus.Missing, null);
+        }
+
+        return (
+            CandidateQrIssueStatus.Ready,
+            new CandidateQrResult
+            {
+                Generated = true,
+                Created = true,
+                Token = token,
+                StudentName = context.FullName,
+                ShiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "Shift" : context.RoleName,
+            }
+        );
+    }
+
+    // Decrypt the stored ciphertext so View QR can draw the original token.
     private CandidateQrResult Open(CandidateQrContextRow context, string protectedToken, bool created)
     {
         return new CandidateQrResult

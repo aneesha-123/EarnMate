@@ -48,13 +48,22 @@ public interface ICandidateListService
         CancellationToken cancellationToken = default
     );
 
+    // Read the QR for a hired application. Does not create one.
     Task<CandidateQrResult?> GetQrAsync(
         int employerUserId,
         int applicationId,
         CancellationToken cancellationToken = default
     );
 
+    // Create the QR after hire, or return the existing one.
     Task<(CandidateQrIssueStatus Status, CandidateQrResult? Qr)> IssueQrAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
+    // Issue a new token for a hired student. The previous QR stops working.
+    Task<(CandidateQrIssueStatus Status, CandidateQrResult? Qr)> RegenerateQrAsync(
         int employerUserId,
         int applicationId,
         CancellationToken cancellationToken = default

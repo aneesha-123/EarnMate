@@ -294,6 +294,8 @@ public class CandidateListRepository : ICandidateListRepository
             return false;
         }
 
+        // TokenHash is SHA-256. ProtectedToken is the Data Protection ciphertext.
+        // The raw token is not stored; it is returned once and can be decrypted later for View QR.
         _db.ShiftCheckInCodes.Add(new ShiftCheckInCode
         {
             EmployerUserId = employerUserId,
@@ -304,6 +306,51 @@ public class CandidateListRepository : ICandidateListRepository
             ProtectedToken = protectedToken,
             CreatedAt = DateTime.UtcNow,
         });
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> ReplaceCheckInCodeAsync(
+        int employerUserId,
+        int studentUserId,
+        int shiftId,
+        int applicationId,
+        string tokenHash,
+        string protectedToken,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var existing = await _db.ShiftCheckInCodes.FirstOrDefaultAsync(
+            code => code.EmployerUserId == employerUserId && code.ApplicationId == applicationId,
+            cancellationToken
+        );
+
+        if (existing is null)
+        {
+            return await SaveCheckInCodeAsync(
+                employerUserId,
+                studentUserId,
+                shiftId,
+                applicationId,
+                tokenHash,
+                protectedToken,
+                cancellationToken
+            );
+        }
+
+        existing.TokenHash = tokenHash;
+        existing.ProtectedToken = protectedToken;
+        existing.StudentUserId = studentUserId;
+        existing.ShiftId = shiftId;
+        existing.CreatedAt = DateTime.UtcNow;
 
         try
         {
