@@ -33,6 +33,8 @@ export const apiRoutes = {
         invite: '/api/v1/employer/candidates/invite',
         roster: '/api/v1/employer/roster',
         rosterScan: '/api/v1/employer/roster/scan',
+        rosterCorrectCheckout: (applicationId: number) =>
+            `/api/v1/employer/roster/${applicationId}/correct-checkout`,
     },
     shifts: {
     list: '/api/v1/shifts',

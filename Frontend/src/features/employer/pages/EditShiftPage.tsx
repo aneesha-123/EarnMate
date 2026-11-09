@@ -3,6 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readApiError } from '../../../services/authService'
 import { getHourlyRates, getShift, getShiftRoles, getSkills, publishShift, updateShift } from '../../../services/shiftService'
+import {
+  customWindow,
+  formatClockLabel,
+  formatCustomLabel,
+  partsFromApiDateTime,
+  todayInputValue,
+  toLocalIso,
+} from '../../../utils/shiftSchedule'
 
 const roleIcons = ['☕', '🧾', '👨‍🍳', '⚡', '📦']
 
@@ -37,26 +45,32 @@ function shiftWindow(presetIndex: number, hours: number) {
   const clock = presetClocks[presetIndex] ?? [16, 30]
   start.setHours(clock[0], clock[1], 0, 0)
   const end = new Date(start.getTime() + hours * 60 * 60 * 1000)
-  return { startsAt: start.toISOString(), endsAt: end.toISOString() }
+  return { startsAt: toLocalIso(start), endsAt: toLocalIso(end) }
 }
 
 function matchingPreset(startsAt: string, endsAt: string) {
-  const start = new Date(startsAt)
-  const hours = (new Date(endsAt).getTime() - start.getTime()) / (60 * 60 * 1000)
+  const startParts = partsFromApiDateTime(startsAt)
+  const endParts = partsFromApiDateTime(endsAt)
+  const [startHour, startMinute] = startParts.time.split(':').map(Number)
+  const [endHour, endMinute] = endParts.time.split(':').map(Number)
+  const hours = endHour + endMinute / 60 - (startHour + startMinute / 60)
   return presets.findIndex((item, index) => {
     const clock = presetClocks[index]
-    return clock[0] === start.getHours() && clock[1] === start.getMinutes() && Math.abs(item.hours - hours) < 0.2
+    return clock[0] === startHour && clock[1] === startMinute && Math.abs(item.hours - hours) < 0.2
   })
 }
 
 function formatSavedWindow(startsAt: string, endsAt: string) {
-  const start = new Date(startsAt)
-  const end = new Date(endsAt)
-  const time = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' })
+  const startParts = partsFromApiDateTime(startsAt)
+  const endParts = partsFromApiDateTime(endsAt)
+  const [year, month, day] = startParts.date.split('-').map(Number)
+  const when = new Date(year, month - 1, day)
+  const [sh, sm] = startParts.time.split(':').map(Number)
+  const [eh, em] = endParts.time.split(':').map(Number)
   return {
-    label: start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-    time: `${time.format(start)} – ${time.format(end)}`,
-    hours: Math.max((end.getTime() - start.getTime()) / (60 * 60 * 1000), 0),
+    label: when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+    time: `${formatClockLabel(startParts.time)} – ${formatClockLabel(endParts.time)}`,
+    hours: Math.max(eh + em / 60 - (sh + sm / 60), 0),
   }
 }
 
@@ -86,6 +100,10 @@ export function EditShiftPage() {
   const [students, setStudents] = useState(1)
   const [preset, setPreset] = useState(2)
   const [presetTouched, setPresetTouched] = useState(false)
+  const [scheduleMode, setScheduleMode] = useState<'preset' | 'custom'>('preset')
+  const [customDate, setCustomDate] = useState(todayInputValue)
+  const [customStartTime, setCustomStartTime] = useState('16:30')
+  const [customEndTime, setCustomEndTime] = useState('20:30')
   const [hourlyRateId, setHourlyRateId] = useState<number | null>(null)
   const [skillIds, setSkillIds] = useState<number[]>([])
   const [floorStation, setFloorStation] = useState('Floor Bar & Pour-over')
@@ -101,10 +119,17 @@ export function EditShiftPage() {
   useEffect(() => {
     if (!shift || ready) return
     const matched = matchingPreset(shift.startsAt, shift.endsAt)
+    const startParts = partsFromApiDateTime(shift.startsAt)
+    const endParts = partsFromApiDateTime(shift.endsAt)
     setShiftRoleId(shift.shiftRoleId)
     setCustomRoleName(shift.customRoleName ?? '')
     setStudents(shift.studentsNeeded)
     setPreset(matched >= 0 ? matched : 2)
+    setScheduleMode(matched >= 0 ? 'preset' : 'custom')
+    setCustomDate(startParts.date)
+    setCustomStartTime(startParts.time)
+    setCustomEndTime(endParts.time)
+    setPresetTouched(false)
     setHourlyRateId(shift.hourlyRateId)
     setSkillIds(shift.skills.map((skill) => skill.id))
     setFloorStation(shift.floorStation || 'Floor Bar & Pour-over')
@@ -122,13 +147,34 @@ export function EditShiftPage() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  let customHours = 0
+  try {
+    if (scheduleMode === 'custom' && customDate && customStartTime && customEndTime) {
+      customHours = customWindow(customDate, customStartTime, customEndTime).hours
+    }
+  } catch {
+    customHours = 0
+  }
   const savedLabel = savedWindow.startsAt ? formatSavedWindow(savedWindow.startsAt, savedWindow.endsAt) : null
-  const hours = presetTouched ? (presets[preset]?.hours ?? 4) : (savedLabel?.hours ?? presets[preset]?.hours ?? 4)
+  const hours =
+    scheduleMode === 'custom'
+      ? customHours
+      : presetTouched
+        ? (presets[preset]?.hours ?? 4)
+        : (savedLabel?.hours ?? presets[preset]?.hours ?? 4)
   const selectedRole = roleOptions.find((item) => item.id === shiftRoleId)
   const selectedRate = rateOptions.find((item) => item.id === hourlyRateId)
   const rateAmount = selectedRate?.amount ?? shift?.hourlyRateAmount ?? 0
   const total = hours * rateAmount * students
-  const windowLabel = presetTouched ? presets[preset] : savedLabel ?? presets[preset]
+  const windowLabel =
+    scheduleMode === 'custom'
+      ? {
+          label: formatCustomLabel(customDate, customStartTime, customEndTime),
+          time: `${formatClockLabel(customStartTime)} – ${formatClockLabel(customEndTime)}`,
+        }
+      : presetTouched
+        ? presets[preset]
+        : savedLabel ?? presets[preset]
   const loadError = shiftQuery.error ?? rolesQuery.error ?? skillsQuery.error ?? ratesQuery.error
   const loading = validId && !ready && !loadError
 
@@ -148,9 +194,14 @@ export function EditShiftPage() {
       showNotice('Choose a role, a rate, and at least one skill.', 'error')
       return
     }
-    const timing = presetTouched ? shiftWindow(preset, hours) : savedWindow
     setUpdating(true)
     try {
+      const timing =
+        scheduleMode === 'custom'
+          ? customWindow(customDate, customStartTime, customEndTime)
+          : presetTouched
+            ? shiftWindow(preset, hours)
+            : savedWindow
       await updateShift(shiftId, {
         shiftRoleId,
         customRoleName: shiftRoleId == null ? customRoleName.trim() : '',
@@ -163,12 +214,12 @@ export function EditShiftPage() {
         skillIds,
         radiusKm,
       })
-      setSavedWindow(timing)
+      setSavedWindow({ startsAt: timing.startsAt, endsAt: timing.endsAt })
       setPresetTouched(false)
       setCanPublish(status !== 'Published')
       showNotice('Shift updated.', 'success')
     } catch (error) {
-      showNotice(readApiError(error), 'error')
+      showNotice(error instanceof Error ? error.message : readApiError(error), 'error')
     } finally {
       setUpdating(false)
     }
@@ -270,9 +321,12 @@ export function EditShiftPage() {
                       onClick={() => {
                         setPreset(index)
                         setPresetTouched(true)
+                        setScheduleMode('preset')
                       }}
                       className={`cursor-pointer rounded-2xl border px-3 py-3 text-left ${
-                        preset === index && (presetTouched || matchingPreset(savedWindow.startsAt, savedWindow.endsAt) === index)
+                        scheduleMode === 'preset' &&
+                        preset === index &&
+                        (presetTouched || matchingPreset(savedWindow.startsAt, savedWindow.endsAt) === index)
                           ? 'border-brand-300 bg-brand-50'
                           : 'border-slate-200 bg-white'
                       }`}
@@ -284,6 +338,86 @@ export function EditShiftPage() {
                       </p>
                     </button>
                   ))}
+                </div>
+
+                <div
+                  className={`mt-4 rounded-2xl border px-4 py-4 ${
+                    scheduleMode === 'custom' ? 'border-brand-300 bg-brand-50/60' : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-500">Or choose a date and time</p>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleMode('custom')}
+                      className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold ${
+                        scheduleMode === 'custom' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      Custom schedule
+                    </button>
+                  </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Date</span>
+                      <input
+                        type="date"
+                        value={customDate}
+                        min={todayInputValue()}
+                        onChange={(event) => {
+                          setCustomDate(event.target.value)
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        onFocus={() => {
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Start time</span>
+                      <input
+                        type="time"
+                        value={customStartTime}
+                        onChange={(event) => {
+                          setCustomStartTime(event.target.value)
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        onFocus={() => {
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">End time</span>
+                      <input
+                        type="time"
+                        value={customEndTime}
+                        onChange={(event) => {
+                          setCustomEndTime(event.target.value)
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        onFocus={() => {
+                          setScheduleMode('custom')
+                          setPresetTouched(true)
+                        }}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                      />
+                    </label>
+                  </div>
+                  {scheduleMode === 'custom' && (
+                    <p className="mt-3 text-xs font-semibold text-slate-500">
+                      {hours > 0
+                        ? `${hours % 1 === 0 ? hours.toFixed(0) : hours.toFixed(1)} hrs selected · ${formatCustomLabel(customDate, customStartTime, customEndTime)}`
+                        : 'End time must be after start time.'}
+                    </p>
+                  )}
                 </div>
               </Section>
 

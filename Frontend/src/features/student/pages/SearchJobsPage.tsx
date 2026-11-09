@@ -4,6 +4,7 @@ import { AppHeader } from '../../../Components/layout/AppHeader'
 import { getBusinessCategories, getHubs, readApiError } from '../../../services/authService'
 import { getShiftList } from '../../../services/shiftService'
 import { applyToShift, getMyProfile } from '../../../services/studentService'
+import { formatShiftWhen } from '../../../utils/shiftSchedule'
 
 const windows = [
   { id: 'gap', title: 'Anytime Routine Gap', time: '6:30 – 8:30 PM' },
@@ -14,15 +15,7 @@ const radii = ['< 1km Cycle', '2–5km Cycle', 'Valley Wide']
 const pageSize = 5
 
 function formatWhen(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  return formatShiftWhen(value)
 }
 
 export function SearchJobsPage() {
@@ -173,7 +166,7 @@ export function SearchJobsPage() {
             </FilterCard>
 
             <FilterCard title="Hourly Rate Range">
-              <p className="text-sm font-extrabold text-brand-700">NPR 300 – {maxRate}/hr</p>
+              <p className="text-sm font-extrabold text-brand-700">₹ 300 – {maxRate}/hr</p>
               <input
                 type="range"
                 min={300}
@@ -186,9 +179,9 @@ export function SearchJobsPage() {
                 className="mt-3 w-full accent-brand-600"
               />
               <div className="mt-1 flex justify-between text-[11px] font-semibold text-slate-400">
-                <span>NPR 200/hr min</span>
-                <span>Avg NPR 450/hr</span>
-                <span>NPR 800/hr</span>
+                <span>₹ 200/hr min</span>
+                <span>Avg ₹ 450/hr</span>
+                <span>₹ 800/hr</span>
               </div>
             </FilterCard>
 
@@ -266,7 +259,7 @@ export function SearchJobsPage() {
                         </p>
                       </div>
                       <p className="text-right text-xl font-extrabold text-brand-700">
-                        NPR {shift.hourlyRateAmount}
+                        ₹ {shift.hourlyRateAmount}
                         <span className="text-sm font-bold text-slate-400">/hr</span>
                       </p>
                     </div>
@@ -293,8 +286,8 @@ export function SearchJobsPage() {
                         <Detail label="Location" value={`${shift.hubName} · ${shift.floorStation}`} />
                         <Detail label="Starts" value={formatWhen(shift.startsAt)} />
                         <Detail label="Ends" value={formatWhen(shift.endsAt)} />
-                        <Detail label="Hourly pay" value={`NPR ${shift.hourlyRateAmount}/hr`} />
-                        <Detail label="Escrow" value={shift.escrowAmount == null ? 'Not set' : `NPR ${shift.escrowAmount.toLocaleString('en-IN')}`} />
+                        <Detail label="Hourly pay" value={`₹ ${shift.hourlyRateAmount}/hr`} />
+                        <Detail label="Escrow" value={shift.escrowAmount == null ? 'Not set' : `₹ ${shift.escrowAmount.toLocaleString('en-IN')}`} />
                         <Detail label="Radius" value={`${shift.radiusKm} km`} />
                         <Detail label="Skills" value={skills.length ? skills.join(', ') : 'None listed'} />
                         <Detail label="Urgent" value={shift.isUrgent ? 'Yes' : 'No'} />

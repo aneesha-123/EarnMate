@@ -8,14 +8,13 @@ type AppHeaderProps = {
   ownerName?: string
 }
 
-const studentNav = ['Search jobs', 'Dashboard', 'My Applications', 'Connections']
+const studentNav = ['Search jobs', 'Dashboard', 'My Applications']
 const employerNav = [
   { label: 'Dashboard', to: '/employer/dashboard' },
   { label: 'Post a Shift', to: '/employer/post-shift' },
   { label: 'My Shifts', to: '/employer/shifts' },
   { label: 'Manage Roster', to: '/employer/roster' },
   { label: 'Candidates', to: '/employer/candidates' },
-  { label: 'Messages', to: '/employer/messages' },
   { label: 'Escrow Vault', to: '/employer/escrow' },
 ]
 
@@ -139,15 +138,7 @@ export function AppHeader({
           </span>
         </div>
 
-        <label className="hidden min-w-0 flex-1 md:block">
-          <input
-            readOnly
-            placeholder="Search jobs, skills, or companies"
-            className="w-full rounded-full border border-slate-200 bg-slate-50 px-4 py-2 font-sans text-sm font-normal text-slate-500 outline-none placeholder:font-normal placeholder:text-slate-400"
-          />
-        </label>
-
-        <nav className="hidden items-center gap-5 font-sans text-sm font-medium text-slate-500 lg:flex">
+        <nav className="ml-auto hidden items-center gap-5 font-sans text-sm font-medium text-slate-500 lg:flex">
           {studentNav.map((item) =>
             item === 'Search jobs' || item === 'My Applications' ? (
               <NavLink
@@ -165,7 +156,7 @@ export function AppHeader({
           )}
         </nav>
 
-        <div className="relative ml-auto">
+        <div className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}

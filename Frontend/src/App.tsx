@@ -42,7 +42,6 @@ export default function App() {
           <Route path="/employer/shifts/:shiftId/edit" element={<EditShiftPage />} />
           <Route path="/employer/roster" element={<EmployerRosterPage />} />
           <Route path="/employer/candidates" element={<EmployerCandidatesPage />} />
-          <Route path="/employer/messages" element={<EmployerSectionPage title="Messages" />} />
           <Route path="/employer/escrow" element={<EmployerSectionPage title="Escrow Vault" />} />
         </Route>
         </Route>

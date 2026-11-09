@@ -25,6 +25,7 @@ public class EmployerRosterService : IEmployerRosterService
         var start = StartOfWeek(weekStart ?? DateTime.UtcNow);
         var end = start.AddDays(7);
         var rows = await _roster.ListHiredForWeekAsync(employerUserId, start, end, cancellationToken);
+        var now = ShopLocalNow();
 
         var shifts = rows
             .GroupBy(row => row.ShiftId)
@@ -41,20 +42,32 @@ public class EmployerRosterService : IEmployerRosterService
                     StudentsNeeded = first.StudentsNeeded,
                     Students = group
                         .OrderBy(row => row.FullName)
-                        .Select(row => new EmployerRosterStudent
+                        .Select(row =>
                         {
-                            ApplicationId = row.ApplicationId,
-                            StudentUserId = row.StudentUserId,
-                            FullName = row.FullName,
-                            ProfileImageUrl = null,
-                            ShiftTitle = string.IsNullOrWhiteSpace(row.ShiftTitle)
-                                ? "Shift"
-                                : row.ShiftTitle,
-                            ShiftDate = row.StartsAt,
-                            CheckedInAt = row.CheckedInAt,
-                            CheckedOutAt = row.CheckedOutAt,
-                            AttendanceStatus = AttendanceLabel(row.CheckedInAt, row.CheckedOutAt),
-                            HasQr = row.HasQr,
+                            var workedMinutes = WorkedMinutes(row.CheckedInAt, row.CheckedOutAt);
+                            return new EmployerRosterStudent
+                            {
+                                ApplicationId = row.ApplicationId,
+                                StudentUserId = row.StudentUserId,
+                                FullName = row.FullName,
+                                ProfileImageUrl = null,
+                                ShiftTitle = string.IsNullOrWhiteSpace(row.ShiftTitle)
+                                    ? "Shift"
+                                    : row.ShiftTitle,
+                                ShiftDate = row.StartsAt,
+                                CheckedInAt = row.CheckedInAt,
+                                CheckedOutAt = row.CheckedOutAt,
+                                WorkedMinutes = workedMinutes,
+                                WorkedHoursLabel = FormatWorkedHours(workedMinutes),
+                                AttendanceStatus = AttendanceLabel(row.CheckedInAt, row.CheckedOutAt),
+                                NeedsCheckoutCorrection = NeedsCheckoutCorrection(
+                                    row.CheckedInAt,
+                                    row.CheckedOutAt,
+                                    row.EndsAt,
+                                    now
+                                ),
+                                HasQr = row.HasQr,
+                            };
                         })
                         .ToList(),
                 };
@@ -102,25 +115,60 @@ public class EmployerRosterService : IEmployerRosterService
             return (CheckInScanStatus.NotHired, null);
         }
 
-        var now = DateTime.UtcNow;
+        // Shift StartsAt/EndsAt are shop wall-clock times (IST), not UTC.
+        var now = ShopLocalNow();
         var windowStart = context.StartsAt.Add(-EarlyCheckInWindow);
         var windowEnd = context.EndsAt.Add(LateCheckInGrace);
-        if (now < windowStart || now > windowEnd)
-        {
-            return (CheckInScanStatus.Expired, null);
-        }
+        var shiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "Shift" : context.RoleName;
 
         if (context.CheckedOutAt is not null)
         {
             return (CheckInScanStatus.AlreadyCompleted, null);
         }
 
+        // Second scan while checked in → check-out.
         if (context.CheckedInAt is not null)
         {
-            return (CheckInScanStatus.Duplicate, null);
+            if (now > windowEnd)
+            {
+                return (CheckInScanStatus.CheckoutWindowClosed, null);
+            }
+
+            var savedOut = await _roster.RecordCheckOutAsync(
+                employerUserId,
+                context.ApplicationId,
+                now,
+                cancellationToken
+            );
+            if (!savedOut)
+            {
+                return (CheckInScanStatus.AlreadyCompleted, null);
+            }
+
+            var workedMinutes = WorkedMinutes(context.CheckedInAt, now) ?? 0;
+            return (
+                CheckInScanStatus.Succeeded,
+                new CheckInScanResult
+                {
+                    ApplicationId = context.ApplicationId,
+                    StudentName = context.FullName,
+                    ShiftTitle = shiftTitle,
+                    Action = "CheckOut",
+                    CheckedInAt = context.CheckedInAt,
+                    CheckedOutAt = now,
+                    WorkedMinutes = workedMinutes,
+                    WorkedHoursLabel = FormatWorkedHours(workedMinutes),
+                    AttendanceStatus = "Checked Out",
+                }
+            );
         }
 
-        var saved = await _roster.RecordCheckInAsync(
+        if (now < windowStart || now > windowEnd)
+        {
+            return (CheckInScanStatus.Expired, null);
+        }
+
+        var savedIn = await _roster.RecordCheckInAsync(
             employerUserId,
             context.StudentUserId,
             context.ShiftId,
@@ -128,7 +176,7 @@ public class EmployerRosterService : IEmployerRosterService
             now,
             cancellationToken
         );
-        if (!saved)
+        if (!savedIn)
         {
             return (CheckInScanStatus.Duplicate, null);
         }
@@ -139,11 +187,135 @@ public class EmployerRosterService : IEmployerRosterService
             {
                 ApplicationId = context.ApplicationId,
                 StudentName = context.FullName,
-                ShiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "Shift" : context.RoleName,
+                ShiftTitle = shiftTitle,
+                Action = "CheckIn",
                 CheckedInAt = now,
+                CheckedOutAt = null,
+                WorkedMinutes = null,
+                WorkedHoursLabel = null,
                 AttendanceStatus = "Checked In",
             }
         );
+    }
+
+    public async Task<(CheckoutCorrectionStatus Status, CheckoutCorrectionResult? Result)> CorrectCheckoutAsync(
+        int employerUserId,
+        int applicationId,
+        DateTime? checkedOutAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var context = await _roster.GetCorrectionContextAsync(
+            employerUserId,
+            applicationId,
+            cancellationToken
+        );
+        if (context is null)
+        {
+            return (CheckoutCorrectionStatus.NotFound, null);
+        }
+
+        if (context.CheckedInAt is null)
+        {
+            return (CheckoutCorrectionStatus.NotCheckedIn, null);
+        }
+
+        if (context.CheckedOutAt is not null)
+        {
+            return (CheckoutCorrectionStatus.AlreadyCompleted, null);
+        }
+
+        var now = ShopLocalNow();
+        var approvedOut = checkedOutAt ?? PreferApprovedCheckoutTime(context.CheckedInAt.Value, context.EndsAt, now);
+
+        if (approvedOut < context.CheckedInAt.Value)
+        {
+            return (CheckoutCorrectionStatus.InvalidTime, null);
+        }
+
+        var saved = await _roster.RecordCheckOutAsync(
+            employerUserId,
+            applicationId,
+            approvedOut,
+            cancellationToken
+        );
+        if (!saved)
+        {
+            return (CheckoutCorrectionStatus.AlreadyCompleted, null);
+        }
+
+        var workedMinutes = WorkedMinutes(context.CheckedInAt, approvedOut) ?? 0;
+        var shiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "Shift" : context.RoleName;
+        return (
+            CheckoutCorrectionStatus.Succeeded,
+            new CheckoutCorrectionResult
+            {
+                ApplicationId = context.ApplicationId,
+                StudentName = context.FullName,
+                ShiftTitle = shiftTitle,
+                CheckedInAt = context.CheckedInAt.Value,
+                CheckedOutAt = approvedOut,
+                WorkedMinutes = workedMinutes,
+                WorkedHoursLabel = FormatWorkedHours(workedMinutes) ?? string.Empty,
+                AttendanceStatus = "Checked Out",
+            }
+        );
+    }
+
+    private static DateTime PreferApprovedCheckoutTime(DateTime checkedInAt, DateTime endsAt, DateTime now)
+    {
+        // Prefer scheduled end when the shift is over; otherwise use current shop time.
+        var candidate = now >= endsAt ? endsAt : now;
+        return candidate < checkedInAt ? checkedInAt : candidate;
+    }
+
+    private static bool NeedsCheckoutCorrection(
+        DateTime? checkedInAt,
+        DateTime? checkedOutAt,
+        DateTime endsAt,
+        DateTime now
+    )
+    {
+        if (checkedInAt is null || checkedOutAt is not null)
+        {
+            return false;
+        }
+
+        return now > endsAt.Add(LateCheckInGrace);
+    }
+
+    private static int? WorkedMinutes(DateTime? checkedInAt, DateTime? checkedOutAt)
+    {
+        if (checkedInAt is null || checkedOutAt is null)
+        {
+            return null;
+        }
+
+        var minutes = (int)Math.Round((checkedOutAt.Value - checkedInAt.Value).TotalMinutes);
+        return Math.Max(minutes, 0);
+    }
+
+    private static string? FormatWorkedHours(int? workedMinutes)
+    {
+        if (workedMinutes is null)
+        {
+            return null;
+        }
+
+        var minutes = workedMinutes.Value;
+        var hours = minutes / 60;
+        var remain = minutes % 60;
+        if (hours == 0)
+        {
+            return $"{remain} min";
+        }
+
+        if (remain == 0)
+        {
+            return hours == 1 ? "1 hr" : $"{hours} hrs";
+        }
+
+        return $"{hours} hr {remain} min";
     }
 
     private static string AttendanceLabel(DateTime? checkedInAt, DateTime? checkedOutAt)
@@ -169,5 +341,12 @@ public class EmployerRosterService : IEmployerRosterService
             : value.ToUniversalTime().Date;
         var offset = ((int)day.DayOfWeek + 6) % 7;
         return day.AddDays(-offset);
+    }
+
+    private static DateTime ShopLocalNow()
+    {
+        var zoneId = OperatingSystem.IsWindows() ? "India Standard Time" : "Asia/Kolkata";
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
     }
 }

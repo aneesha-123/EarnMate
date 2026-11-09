@@ -33,7 +33,10 @@ public class EmployerRosterStudent
     public DateTime ShiftDate { get; init; }
     public DateTime? CheckedInAt { get; init; }
     public DateTime? CheckedOutAt { get; init; }
+    public int? WorkedMinutes { get; init; }
+    public string? WorkedHoursLabel { get; init; }
     public string AttendanceStatus { get; init; } = "Not Arrived";
+    public bool NeedsCheckoutCorrection { get; init; }
     public bool HasQr { get; init; }
 }
 
@@ -78,7 +81,11 @@ public class CheckInScanResult
     public int ApplicationId { get; init; }
     public string StudentName { get; init; } = string.Empty;
     public string ShiftTitle { get; init; } = string.Empty;
-    public DateTime CheckedInAt { get; init; }
+    public string Action { get; init; } = "CheckIn";
+    public DateTime? CheckedInAt { get; init; }
+    public DateTime? CheckedOutAt { get; init; }
+    public int? WorkedMinutes { get; init; }
+    public string? WorkedHoursLabel { get; init; }
     public string AttendanceStatus { get; init; } = "Checked In";
 }
 
@@ -90,4 +97,44 @@ public enum CheckInScanStatus
     Duplicate = 3,
     NotHired = 4,
     AlreadyCompleted = 5,
+    CheckoutWindowClosed = 6,
+}
+
+public class CorrectCheckoutRequest
+{
+    public DateTime? CheckedOutAt { get; set; }
+}
+
+public class CheckoutCorrectionContextRow
+{
+    public int ApplicationId { get; set; }
+    public int ShiftId { get; set; }
+    public int StudentUserId { get; set; }
+    public DateTime StartsAt { get; set; }
+    public DateTime EndsAt { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? RoleName { get; set; }
+    public DateTime? CheckedInAt { get; set; }
+    public DateTime? CheckedOutAt { get; set; }
+}
+
+public class CheckoutCorrectionResult
+{
+    public int ApplicationId { get; init; }
+    public string StudentName { get; init; } = string.Empty;
+    public string ShiftTitle { get; init; } = string.Empty;
+    public DateTime CheckedInAt { get; init; }
+    public DateTime CheckedOutAt { get; init; }
+    public int WorkedMinutes { get; init; }
+    public string WorkedHoursLabel { get; init; } = string.Empty;
+    public string AttendanceStatus { get; init; } = "Checked Out";
+}
+
+public enum CheckoutCorrectionStatus
+{
+    NotFound = 0,
+    Succeeded = 1,
+    NotCheckedIn = 2,
+    AlreadyCompleted = 3,
+    InvalidTime = 4,
 }

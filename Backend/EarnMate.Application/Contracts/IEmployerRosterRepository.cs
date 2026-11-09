@@ -18,6 +18,12 @@ public interface IEmployerRosterRepository
         CancellationToken cancellationToken = default
     );
 
+    Task<CheckoutCorrectionContextRow?> GetCorrectionContextAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
     // Creates or updates attendance with CheckedInAt. Returns false if an active check-in already exists.
     Task<bool> RecordCheckInAsync(
         int employerUserId,
@@ -25,6 +31,14 @@ public interface IEmployerRosterRepository
         int shiftId,
         int applicationId,
         DateTime checkedInAtUtc,
+        CancellationToken cancellationToken = default
+    );
+
+    // Sets CheckedOutAt on the active attendance row. Returns false if missing check-in or already checked out.
+    Task<bool> RecordCheckOutAsync(
+        int employerUserId,
+        int applicationId,
+        DateTime checkedOutAt,
         CancellationToken cancellationToken = default
     );
 }

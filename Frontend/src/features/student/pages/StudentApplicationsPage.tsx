@@ -10,6 +10,12 @@ import {
   getStudentApplications,
   type StudentApplicationListItem,
 } from '../../../services/studentService'
+import {
+  formatShiftDateOnly,
+  formatShiftTimeOnly,
+  formatShiftWhen,
+  shiftHoursFromApi,
+} from '../../../utils/shiftSchedule'
 
 const tabs = [
   { id: 'all', label: 'All Applications' },
@@ -34,11 +40,12 @@ function formatWhen(value: string) {
   })
 }
 
+function formatShiftSlot(value: string) {
+  return formatShiftWhen(value)
+}
+
 function hoursLabel(startsAt: string, endsAt: string) {
-  const start = new Date(startsAt)
-  const end = new Date(endsAt)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return ''
-  const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60)
+  const hours = shiftHoursFromApi(startsAt, endsAt)
   if (hours <= 0) return ''
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hrs/shift`
 }
@@ -201,7 +208,7 @@ export function StudentApplicationsPage() {
 
         <div className="mt-3 flex flex-wrap gap-2">
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-            {formatWhen(item.startsAt)} – {formatWhen(item.endsAt)}
+            {formatShiftSlot(item.startsAt)} – {formatShiftSlot(item.endsAt)}
           </span>
           {item.escrowAmount != null && (
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
@@ -216,7 +223,7 @@ export function StudentApplicationsPage() {
             <Detail label="Category" value={item.categoryName || 'Not listed'} />
             <Detail label="Location" value={`${item.hubName} · ${item.floorStation}`} />
             <Detail label="Radius" value={`${item.radiusKm} km`} />
-            <Detail label="Shift" value={`${formatWhen(item.startsAt)} – ${formatWhen(item.endsAt)}`} />
+            <Detail label="Shift" value={`${formatShiftSlot(item.startsAt)} – ${formatShiftSlot(item.endsAt)}`} />
             <Detail label="Hourly pay" value={`₹ ${item.hourlyRateAmount}/hr`} />
             <Detail label="Escrow" value={item.escrowAmount == null ? 'Not set' : `₹ ${item.escrowAmount}`} />
             <Detail label="Applied" value={formatWhen(item.appliedAt)} />
@@ -245,9 +252,9 @@ export function StudentApplicationsPage() {
                   <OfferFact icon="title" label="Shift title" value={item.roleName || 'Custom role'} />
                   <OfferFact icon="category" label="Job category" value={item.categoryName || 'Not listed'} />
                   <OfferFact icon="location" label="Location" value={`${item.hubName} · ${item.floorStation}`} />
-                  <OfferFact icon="date" label="Shift date" value={formatDate(item.startsAt)} />
-                  <OfferFact icon="time" label="Start time" value={formatTime(item.startsAt)} />
-                  <OfferFact icon="time" label="End time" value={formatTime(item.endsAt)} />
+                  <OfferFact icon="date" label="Shift date" value={formatShiftDateOnly(item.startsAt)} />
+                  <OfferFact icon="time" label="Start time" value={formatShiftTimeOnly(item.startsAt)} />
+                  <OfferFact icon="time" label="End time" value={formatShiftTimeOnly(item.endsAt)} />
                   <OfferFact icon="hours" label="Total working hours" value={workingHours(item.startsAt, item.endsAt) || 'Not listed'} />
                   <OfferFact
                     icon="payment"
@@ -465,23 +472,8 @@ export function StudentApplicationsPage() {
   )
 }
 
-function formatDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-function formatTime(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-}
-
 function shiftHours(startsAt: string, endsAt: string) {
-  const start = new Date(startsAt)
-  const end = new Date(endsAt)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null
-  const hours = (end.getTime() - start.getTime()) / (1000 * 60 * 60)
+  const hours = shiftHoursFromApi(startsAt, endsAt)
   return hours > 0 ? hours : null
 }
 

@@ -17,7 +17,10 @@ export type EmployerRosterStudent = {
   shiftDate: string
   checkedInAt: string | null
   checkedOutAt: string | null
+  workedMinutes: number | null
+  workedHoursLabel: string | null
   attendanceStatus: 'Not Arrived' | 'Checked In' | 'Checked Out' | string
+  needsCheckoutCorrection: boolean
   hasQr: boolean
 }
 
@@ -52,7 +55,11 @@ export type CheckInScanResult = {
   applicationId: number
   studentName: string
   shiftTitle: string
-  checkedInAt: string
+  action: 'CheckIn' | 'CheckOut' | string
+  checkedInAt: string | null
+  checkedOutAt: string | null
+  workedMinutes: number | null
+  workedHoursLabel: string | null
   attendanceStatus: string
 }
 
@@ -61,18 +68,48 @@ export type CheckInScanResponse = {
   message: string
 }
 
-// POST the scanned QR token. Backend hashes it and records check-in when valid.
+// POST the scanned QR token. Backend hashes it and records check-in or check-out when valid.
 export async function scanStudentQr(token: string): Promise<CheckInScanResponse> {
   const response = await apiClient.post<ApiResponse<CheckInScanResult>>(apiRoutes.employer.rosterScan, {
     token,
   })
 
   if (!response.data.success || !response.data.data) {
-    throw new Error(response.data.message || 'Check-in failed.')
+    throw new Error(response.data.message || 'Attendance scan failed.')
   }
 
   return {
     result: response.data.data,
-    message: response.data.message || 'Student checked in successfully.',
+    message: response.data.message || 'Attendance updated successfully.',
+  }
+}
+
+export type CheckoutCorrectionResult = {
+  applicationId: number
+  studentName: string
+  shiftTitle: string
+  checkedInAt: string
+  checkedOutAt: string
+  workedMinutes: number
+  workedHoursLabel: string
+  attendanceStatus: string
+}
+
+export async function correctCheckout(
+  applicationId: number,
+  checkedOutAt?: string,
+): Promise<{ result: CheckoutCorrectionResult; message: string }> {
+  const response = await apiClient.post<ApiResponse<CheckoutCorrectionResult>>(
+    apiRoutes.employer.rosterCorrectCheckout(applicationId),
+    checkedOutAt ? { checkedOutAt } : {},
+  )
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(response.data.message || 'Check-out could not be approved.')
+  }
+
+  return {
+    result: response.data.data,
+    message: response.data.message || 'Missing check-out approved.',
   }
 }

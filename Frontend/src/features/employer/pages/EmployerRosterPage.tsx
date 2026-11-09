@@ -8,10 +8,12 @@ import {
   regenerateCandidateQr,
 } from '../../../services/candidateService'
 import {
+  correctCheckout,
   getWeeklyRoster,
   scanStudentQr,
   type EmployerRosterStudent,
 } from '../../../services/rosterService'
+import { formatShiftWhen as formatShiftWhenWall } from '../../../utils/shiftSchedule'
 
 const StudentQrScanner = lazy(() => import('../components/StudentQrScanner'))
 
@@ -78,27 +80,12 @@ function formatWeekRange(weekStart: string, weekEnd: string) {
 }
 
 function formatShiftWhen(value: string) {
-  return new Date(value).toLocaleString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  return formatShiftWhenWall(value)
 }
 
 function formatClock(value: string | null) {
   if (!value) return '—'
   return new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
-}
-
-function formatShiftDate(value: string) {
-  return new Date(value).toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
 }
 
 function initials(name: string) {
@@ -113,9 +100,9 @@ function initials(name: string) {
 }
 
 function attendanceTone(status: string) {
-  if (status === 'Checked Out') return 'bg-emerald-50 text-emerald-700'
-  if (status === 'Checked In') return 'bg-sky-50 text-sky-700'
-  return 'bg-amber-50 text-amber-700'
+  if (status === 'Checked Out') return 'bg-sky-50 text-sky-700'
+  if (status === 'Checked In') return 'bg-emerald-50 text-emerald-700'
+  return 'bg-slate-100 text-slate-500'
 }
 
 export function EmployerRosterPage() {
@@ -129,6 +116,8 @@ export function EmployerRosterPage() {
   const [scannerKey, setScannerKey] = useState(0)
   const [scanNotice, setScanNotice] = useState('')
   const [scanError, setScanError] = useState('')
+  const [expandedShiftIds, setExpandedShiftIds] = useState<number[]>([])
+  const [expandedInitialized, setExpandedInitialized] = useState(false)
 
   const weekKey = toIsoDate(weekStart)
   const rosterQuery = useQuery({
@@ -175,14 +164,33 @@ export function EmployerRosterPage() {
     mutationFn: (token: string) => scanStudentQr(token),
     onSuccess: (response) => {
       setScanError('')
-      setScanNotice(response.message || 'Student checked in successfully.')
+      const hours =
+        response.result.action === 'CheckOut' && response.result.workedHoursLabel
+          ? ` Worked ${response.result.workedHoursLabel}.`
+          : ''
+      setScanNotice((response.message || 'Attendance updated successfully.') + hours)
       setScannerOpen(false)
       return queryClient.invalidateQueries({ queryKey: ['employer-roster'] })
     },
     onError: (error) => {
       setScanNotice('')
-      setScanError(readApiError(error) || 'Check-in failed.')
+      setScanError(readApiError(error) || 'Attendance scan failed.')
       setScannerOpen(false)
+    },
+  })
+
+  const approveCheckout = useMutation({
+    mutationFn: (applicationId: number) => correctCheckout(applicationId),
+    onSuccess: (response) => {
+      setScanError('')
+      setScanNotice(
+        `${response.message} ${response.result.studentName} worked ${response.result.workedHoursLabel}.`,
+      )
+      return queryClient.invalidateQueries({ queryKey: ['employer-roster'] })
+    },
+    onError: (error) => {
+      setScanNotice('')
+      setScanError(readApiError(error) || 'Check-out could not be approved.')
     },
   })
 
@@ -220,6 +228,18 @@ export function EmployerRosterPage() {
     ? formatWeekRange(rosterQuery.data.weekStart, rosterQuery.data.weekEnd)
     : formatWeekRange(weekKey, toIsoDate(addDays(weekStart, 7)))
 
+  useEffect(() => {
+    setExpandedInitialized(false)
+    setExpandedShiftIds([])
+  }, [weekKey])
+
+  useEffect(() => {
+    if (!rosterQuery.isSuccess || expandedInitialized) return
+    const firstWithStudents = shifts.find((shift) => shift.students.length > 0)
+    setExpandedShiftIds(firstWithStudents ? [firstWithStudents.shiftId] : [])
+    setExpandedInitialized(true)
+  }, [rosterQuery.isSuccess, shifts, expandedInitialized])
+
   function moveWeek(days: number) {
     setWeekStart((current) => addDays(current, days))
     setQrOpenId(null)
@@ -228,6 +248,14 @@ export function EmployerRosterPage() {
     setQrImage('')
     setScanNotice('')
     setScanError('')
+    setExpandedInitialized(false)
+    setExpandedShiftIds([])
+  }
+
+  function toggleShift(shiftId: number) {
+    setExpandedShiftIds((current) =>
+      current.includes(shiftId) ? current.filter((id) => id !== shiftId) : [...current, shiftId],
+    )
   }
 
   function openScanner() {
@@ -260,6 +288,14 @@ export function EmployerRosterPage() {
   }
 
   const openStudent = shifts.flatMap((shift) => shift.students).find((row) => row.applicationId === qrOpenId)
+  const currentWeekStart = startOfWeek(new Date()).getTime()
+  const viewingWeekStart = weekStart.getTime()
+  const isCurrentWeek = viewingWeekStart === currentWeekStart
+  const isPastWeek = viewingWeekStart < currentWeekStart
+  const isFutureWeek = viewingWeekStart > currentWeekStart
+  const weekNavIdle = 'cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600'
+  const weekNavActive =
+    'cursor-pointer rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700'
 
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-6">
@@ -267,7 +303,7 @@ export function EmployerRosterPage() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Weekly Roster</h1>
           <p className="mt-2 text-sm font-medium text-slate-500">
-            Hired students for each shift this week, with check-in and check-out status.
+            Track hired students by shift, then expand a shift to review attendance.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +317,7 @@ export function EmployerRosterPage() {
           <button
             type="button"
             onClick={() => moveWeek(-7)}
-            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600"
+            className={isPastWeek ? weekNavActive : weekNavIdle}
           >
             Previous
           </button>
@@ -290,15 +326,19 @@ export function EmployerRosterPage() {
             onClick={() => {
               setWeekStart(startOfWeek(new Date()))
               closeQr()
+              setScanNotice('')
+              setScanError('')
+              setExpandedInitialized(false)
+              setExpandedShiftIds([])
             }}
-            className="cursor-pointer rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700"
+            className={isCurrentWeek ? weekNavActive : weekNavIdle}
           >
             This week
           </button>
           <button
             type="button"
             onClick={() => moveWeek(7)}
-            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600"
+            className={isFutureWeek ? weekNavActive : weekNavIdle}
           >
             Next
           </button>
@@ -342,202 +382,319 @@ export function EmployerRosterPage() {
         </ScannerErrorBoundary>
       )}
 
-      <div className="mt-5 space-y-4">
-        {(rosterQuery.isPending || rosterQuery.isFetching) && !rosterQuery.isSuccess && (
-          <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-500">
-            Loading weekly roster.
-          </p>
-        )}
-        {rosterQuery.isError && (
-          <p className="rounded-2xl border border-rose-200 bg-white p-6 text-sm font-semibold text-rose-600">
-            {readApiError(rosterQuery.error) || 'Weekly roster could not be loaded.'}
-          </p>
-        )}
-        {rosterQuery.isSuccess && hiredCount === 0 && (
-          <div className="rounded-2xl border border-dashed border-brand-200 bg-white px-6 py-12 text-center">
-            <p className="text-lg font-extrabold text-slate-800">No hired students this week</p>
-            <p className="mt-2 text-sm font-medium text-slate-500">
-              Confirm a hire from Candidates after the student accepts the offer. They will show up here for the
-              shift week.
+      <section className="mt-5">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Shift attendance</h2>
+            <p className="mt-1 text-xs font-semibold text-slate-500">
+              Expand a shift to review each hired student’s check-in, check-out, and working hours.
             </p>
           </div>
-        )}
+          {rosterQuery.isFetching && rosterQuery.isSuccess && (
+            <p className="text-xs font-semibold text-brand-700">Refreshing attendance…</p>
+          )}
+        </div>
 
-        {shifts.map((shift) => (
-          <section key={shift.shiftId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-50 bg-brand-50/70 px-4 py-3">
-              <div>
-                <h2 className="text-base font-extrabold text-brand-700">{shift.title}</h2>
-                <p className="mt-1 text-xs font-semibold text-slate-500">
-                  {formatShiftWhen(shift.startsAt)} – {formatShiftWhen(shift.endsAt)}
-                </p>
-              </div>
-              <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-brand-700">
-                {shift.students.length}/{shift.studentsNeeded} hired
-              </span>
+        <div className="space-y-4">
+          {(rosterQuery.isPending || rosterQuery.isFetching) && !rosterQuery.isSuccess && (
+            <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-500">
+              Loading weekly attendance…
+            </p>
+          )}
+          {rosterQuery.isError && (
+            <p className="rounded-2xl border border-rose-200 bg-white p-6 text-sm font-semibold text-rose-600">
+              {readApiError(rosterQuery.error) || 'Weekly roster could not be loaded.'}
+            </p>
+          )}
+          {rosterQuery.isSuccess && shifts.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-brand-200 bg-white px-6 py-12 text-center">
+              <p className="text-lg font-extrabold text-slate-800">No shifts with hired students this week</p>
+              <p className="mt-2 text-sm font-medium text-slate-500">
+                Confirm a hire from Candidates after the student accepts the offer. Hired students will appear
+                here for attendance.
+              </p>
             </div>
+          )}
 
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-full text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Student</th>
-                    <th className="px-4 py-3">Shift</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Check-in</th>
-                    <th className="px-4 py-3">Check-out</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shift.students.map((student) => (
-                    <tr key={student.applicationId} className="border-t border-slate-100 align-middle">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <StudentAvatar student={student} />
-                          <span className="font-bold text-slate-900">{student.fullName}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-700">{student.shiftTitle}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-600">{formatShiftDate(student.shiftDate)}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-600">{formatClock(student.checkedInAt)}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-600">{formatClock(student.checkedOutAt)}</td>
-                      <td className="px-4 py-3">
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${attendanceTone(student.attendanceStatus)}`}>
-                          {student.attendanceStatus}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            disabled={
-                              (generateQr.isPending || regenerateQr.isPending) &&
-                              qrOpenId === student.applicationId
-                            }
-                            onClick={() => (qrOpenId === student.applicationId ? closeQr() : openQr(student))}
-                            className="cursor-pointer rounded-xl border border-brand-600 bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {qrOpenId === student.applicationId
-                              ? generateQr.isPending || qrQuery.isPending
-                                ? 'Loading...'
-                                : 'Hide QR'
-                              : 'View QR'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={regenerateQr.isPending}
-                            onClick={() => regenerateQr.mutate(student.applicationId)}
-                            className="cursor-pointer rounded-xl border border-amber-500 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {regenerateQr.isPending && regenerateQr.variables === student.applicationId
-                              ? 'Regenerating...'
-                              : 'Regenerate QR'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="space-y-3 p-4 md:hidden">
-              {shift.students.map((student) => (
-                <article key={student.applicationId} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <StudentAvatar student={student} />
-                      <div>
-                        <p className="text-sm font-extrabold text-slate-900">{student.fullName}</p>
-                        <p className="text-xs font-semibold text-slate-500">{student.shiftTitle}</p>
-                      </div>
+          {shifts.map((shift) => {
+            const expanded = expandedShiftIds.includes(shift.shiftId)
+            return (
+              <article
+                key={shift.shiftId}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleShift(shift.shiftId)}
+                  className="flex w-full cursor-pointer flex-wrap items-start justify-between gap-3 border-b border-brand-50 bg-brand-50/70 px-4 py-3 text-left"
+                  aria-expanded={expanded}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-extrabold text-brand-700" aria-hidden>
+                        {expanded ? '▾' : '▸'}
+                      </span>
+                      <h3 className="text-base font-extrabold text-brand-700">{shift.title}</h3>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${attendanceTone(student.attendanceStatus)}`}>
-                      {student.attendanceStatus}
-                    </span>
+                    <p className="mt-1 pl-5 text-xs font-semibold text-slate-500">
+                      {formatShiftWhen(shift.startsAt)} – {formatShiftWhen(shift.endsAt)}
+                    </p>
                   </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <dt className="font-bold uppercase tracking-wide text-slate-400">Date</dt>
-                      <dd className="mt-0.5 font-semibold text-slate-700">{formatShiftDate(student.shiftDate)}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-bold uppercase tracking-wide text-slate-400">Check-in</dt>
-                      <dd className="mt-0.5 font-semibold text-slate-700">{formatClock(student.checkedInAt)}</dd>
-                    </div>
-                    <div>
-                      <dt className="font-bold uppercase tracking-wide text-slate-400">Check-out</dt>
-                      <dd className="mt-0.5 font-semibold text-slate-700">{formatClock(student.checkedOutAt)}</dd>
-                    </div>
-                  </dl>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={
-                        (generateQr.isPending || regenerateQr.isPending) &&
-                        qrOpenId === student.applicationId
-                      }
-                      onClick={() => (qrOpenId === student.applicationId ? closeQr() : openQr(student))}
-                      className="flex-1 cursor-pointer rounded-xl border border-brand-600 bg-brand-600 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {qrOpenId === student.applicationId
-                        ? generateQr.isPending || qrQuery.isPending
-                          ? 'Loading...'
-                          : 'Hide QR'
-                        : 'View QR'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={regenerateQr.isPending}
-                      onClick={() => regenerateQr.mutate(student.applicationId)}
-                      className="flex-1 cursor-pointer rounded-xl border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {regenerateQr.isPending && regenerateQr.variables === student.applicationId
-                        ? 'Regenerating...'
-                        : 'Regenerate QR'}
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+                </button>
 
-            {qrOpenId != null && shift.students.some((student) => student.applicationId === qrOpenId) && (
-              <div className="border-t border-slate-100 bg-brand-50/50 px-4 py-4 text-center">
-                {qrError && <p className="text-xs font-semibold text-rose-600">{qrError}</p>}
-                {qrMessage && <p className="mb-2 text-xs font-semibold text-brand-700">{qrMessage}</p>}
-                {(generateQr.isPending || regenerateQr.isPending || qrQuery.isPending) && !qrError && (
-                  <p className="text-xs font-semibold text-slate-500">Loading QR code.</p>
-                )}
-                {!generateQr.isPending &&
-                  !regenerateQr.isPending &&
-                  !qrQuery.isPending &&
-                  !qrError &&
-                  qrQuery.data?.generated && (
+                {expanded && (
                   <>
-                    {qrImage ? (
-                      <img src={qrImage} alt="" className="mx-auto h-40 w-40" />
+                    {shift.students.length === 0 ? (
+                      <p className="px-4 py-6 text-sm font-semibold text-slate-500">
+                        No hired students on this shift yet.
+                      </p>
                     ) : (
-                      <p className="text-xs font-semibold text-slate-500">Preparing QR code.</p>
+                      <>
+                        <div className="hidden overflow-x-auto md:block">
+                          <table className="min-w-full text-left text-sm">
+                            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                              <tr>
+                                <th className="px-4 py-3">Student</th>
+                                <th className="px-4 py-3">Check-in</th>
+                                <th className="px-4 py-3">Check-out</th>
+                                <th className="px-4 py-3">Working Hours</th>
+                                <th className="px-4 py-3">Status</th>
+                                <th className="px-4 py-3">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {shift.students.map((student) => (
+                                <tr
+                                  key={student.applicationId}
+                                  className="border-t border-slate-100 align-middle"
+                                >
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-3">
+                                      <StudentAvatar student={student} />
+                                      <span className="font-bold text-slate-900">{student.fullName}</span>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 font-semibold text-slate-600">
+                                    {formatClock(student.checkedInAt)}
+                                  </td>
+                                  <td className="px-4 py-3 font-semibold text-slate-600">
+                                    {formatClock(student.checkedOutAt)}
+                                  </td>
+                                  <td className="px-4 py-3 font-semibold text-slate-700">
+                                    {student.workedHoursLabel ?? '—'}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span
+                                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${attendanceTone(student.attendanceStatus)}`}
+                                    >
+                                      {student.attendanceStatus}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <StudentActions
+                                      student={student}
+                                      qrOpenId={qrOpenId}
+                                      generatePending={generateQr.isPending}
+                                      regeneratePending={regenerateQr.isPending}
+                                      approvePending={approveCheckout.isPending}
+                                      qrLoading={qrQuery.isPending}
+                                      onToggleQr={() =>
+                                        qrOpenId === student.applicationId ? closeQr() : openQr(student)
+                                      }
+                                      onRegenerate={() => regenerateQr.mutate(student.applicationId)}
+                                      onApprove={() => approveCheckout.mutate(student.applicationId)}
+                                      regenerateBusy={
+                                        regenerateQr.isPending &&
+                                        regenerateQr.variables === student.applicationId
+                                      }
+                                      approveBusy={
+                                        approveCheckout.isPending &&
+                                        approveCheckout.variables === student.applicationId
+                                      }
+                                    />
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="space-y-3 p-4 md:hidden">
+                          {shift.students.map((student) => (
+                            <div
+                              key={student.applicationId}
+                              className="rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  <StudentAvatar student={student} />
+                                  <p className="text-sm font-extrabold text-slate-900">{student.fullName}</p>
+                                </div>
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${attendanceTone(student.attendanceStatus)}`}
+                                >
+                                  {student.attendanceStatus}
+                                </span>
+                              </div>
+                              <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                  <dt className="font-bold uppercase tracking-wide text-slate-400">Check-in</dt>
+                                  <dd className="mt-0.5 font-semibold text-slate-700">
+                                    {formatClock(student.checkedInAt)}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt className="font-bold uppercase tracking-wide text-slate-400">Check-out</dt>
+                                  <dd className="mt-0.5 font-semibold text-slate-700">
+                                    {formatClock(student.checkedOutAt)}
+                                  </dd>
+                                </div>
+                                <div className="col-span-2">
+                                  <dt className="font-bold uppercase tracking-wide text-slate-400">
+                                    Working Hours
+                                  </dt>
+                                  <dd className="mt-0.5 font-semibold text-slate-700">
+                                    {student.workedHoursLabel ?? '—'}
+                                  </dd>
+                                </div>
+                              </dl>
+                              <div className="mt-3">
+                                <StudentActions
+                                  student={student}
+                                  qrOpenId={qrOpenId}
+                                  generatePending={generateQr.isPending}
+                                  regeneratePending={regenerateQr.isPending}
+                                  approvePending={approveCheckout.isPending}
+                                  qrLoading={qrQuery.isPending}
+                                  onToggleQr={() =>
+                                    qrOpenId === student.applicationId ? closeQr() : openQr(student)
+                                  }
+                                  onRegenerate={() => regenerateQr.mutate(student.applicationId)}
+                                  onApprove={() => approveCheckout.mutate(student.applicationId)}
+                                  regenerateBusy={
+                                    regenerateQr.isPending &&
+                                    regenerateQr.variables === student.applicationId
+                                  }
+                                  approveBusy={
+                                    approveCheckout.isPending &&
+                                    approveCheckout.variables === student.applicationId
+                                  }
+                                  stacked
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </>
                     )}
-                    <p className="mt-2 text-sm font-extrabold text-slate-900">
-                      {qrQuery.data.studentName || openStudent?.fullName}
-                    </p>
-                    <p className="text-xs font-semibold text-slate-500">
-                      {qrQuery.data.shiftTitle || openStudent?.shiftTitle || shift.title}
-                    </p>
+
+                    {qrOpenId != null &&
+                      shift.students.some((student) => student.applicationId === qrOpenId) && (
+                        <div className="border-t border-slate-100 bg-brand-50/50 px-4 py-4 text-center">
+                          {qrError && <p className="text-xs font-semibold text-rose-600">{qrError}</p>}
+                          {qrMessage && (
+                            <p className="mb-2 text-xs font-semibold text-brand-700">{qrMessage}</p>
+                          )}
+                          {(generateQr.isPending || regenerateQr.isPending || qrQuery.isPending) &&
+                            !qrError && (
+                              <p className="text-xs font-semibold text-slate-500">Loading QR code.</p>
+                            )}
+                          {!generateQr.isPending &&
+                            !regenerateQr.isPending &&
+                            !qrQuery.isPending &&
+                            !qrError &&
+                            qrQuery.data?.generated && (
+                              <>
+                                {qrImage ? (
+                                  <img src={qrImage} alt="" className="mx-auto h-40 w-40" />
+                                ) : (
+                                  <p className="text-xs font-semibold text-slate-500">Preparing QR code.</p>
+                                )}
+                                <p className="mt-2 text-sm font-extrabold text-slate-900">
+                                  {qrQuery.data.studentName || openStudent?.fullName}
+                                </p>
+                                <p className="text-xs font-semibold text-slate-500">
+                                  {qrQuery.data.shiftTitle || openStudent?.shiftTitle || shift.title}
+                                </p>
+                              </>
+                            )}
+                          {!generateQr.isPending &&
+                            !qrQuery.isPending &&
+                            !qrError &&
+                            qrQuery.data &&
+                            !qrQuery.data.generated && (
+                              <p className="text-xs font-semibold text-slate-600">QR code is not ready yet.</p>
+                            )}
+                        </div>
+                      )}
                   </>
                 )}
-                {!generateQr.isPending && !qrQuery.isPending && !qrError && qrQuery.data && !qrQuery.data.generated && (
-                  <p className="text-xs font-semibold text-slate-600">QR code is not ready yet.</p>
-                )}
-              </div>
-            )}
-          </section>
-        ))}
-      </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
     </main>
+  )
+}
+
+function StudentActions({
+  student,
+  qrOpenId,
+  generatePending,
+  regeneratePending,
+  approvePending,
+  qrLoading,
+  onToggleQr,
+  onRegenerate,
+  onApprove,
+  regenerateBusy,
+  approveBusy,
+  stacked = false,
+}: {
+  student: EmployerRosterStudent
+  qrOpenId: number | null
+  generatePending: boolean
+  regeneratePending: boolean
+  approvePending: boolean
+  qrLoading: boolean
+  onToggleQr: () => void
+  onRegenerate: () => void
+  onApprove: () => void
+  regenerateBusy: boolean
+  approveBusy: boolean
+  stacked?: boolean
+}) {
+  const open = qrOpenId === student.applicationId
+  return (
+    <div className={`flex flex-wrap gap-2 ${stacked ? '' : ''}`}>
+      <button
+        type="button"
+        disabled={(generatePending || regeneratePending) && open}
+        onClick={onToggleQr}
+        className={`${stacked ? 'flex-1' : ''} cursor-pointer rounded-xl border border-brand-600 bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60`}
+      >
+        {open ? (generatePending || qrLoading ? 'Loading...' : 'Hide QR') : 'View QR'}
+      </button>
+      <button
+        type="button"
+        disabled={regeneratePending}
+        onClick={onRegenerate}
+        className={`${stacked ? 'flex-1' : ''} cursor-pointer rounded-xl border border-amber-500 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 disabled:cursor-not-allowed disabled:opacity-60`}
+      >
+        {regenerateBusy ? 'Regenerating...' : 'Regenerate QR'}
+      </button>
+      {student.needsCheckoutCorrection && (
+        <button
+          type="button"
+          disabled={approvePending}
+          onClick={onApprove}
+          className={`${stacked ? 'w-full' : ''} cursor-pointer rounded-xl border border-emerald-600 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+          {approveBusy ? 'Approving...' : 'Approve check-out'}
+        </button>
+      )}
+    </div>
   )
 }
 

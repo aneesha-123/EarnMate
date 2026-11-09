@@ -3,19 +3,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readApiError } from '../../../services/authService'
 import { getMyShifts, type EmployerShiftSummary } from '../../../services/shiftService'
+import { formatShiftDateTime } from '../../../utils/shiftSchedule'
 
 function rupees(amount: number) {
   return `₹ ${amount.toLocaleString('en-IN')}`
 }
 
 function shiftDate(value: string) {
-  return new Date(value).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  return formatShiftDateTime(value)
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -150,18 +145,26 @@ export function EmployerShiftListPage() {
                       <StatusBadge status={shift.status} />
                     </td>
                     <td className="px-4 py-3.5">
-                      {shift.status === 'Published' ? (
-                        <span className="inline-block cursor-not-allowed rounded-full bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-400">
-                          Edit
-                        </span>
-                      ) : (
+                      <div className="flex flex-wrap items-center gap-2">
                         <Link
                           to={`/employer/shifts/${shift.id}/edit`}
-                          className="inline-block rounded-full bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
+                          className="inline-block rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:border-sky-400"
                         >
-                          Edit
+                          View
                         </Link>
-                      )}
+                        {shift.status === 'Published' ? (
+                          <span className="inline-block cursor-not-allowed rounded-full bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-400">
+                            Edit
+                          </span>
+                        ) : (
+                          <Link
+                            to={`/employer/shifts/${shift.id}/edit`}
+                            className="inline-block rounded-full bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
+                          >
+                            Edit
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -191,18 +194,26 @@ export function EmployerShiftListPage() {
                     <dd className="text-right font-semibold text-slate-700">{shiftDate(shift.startsAt)}</dd>
                   </div>
                 </dl>
-                {shift.status === 'Published' ? (
-                  <span className="mt-4 inline-block cursor-not-allowed rounded-full bg-slate-200 px-4 py-2 text-sm font-bold text-slate-400">
-                    Edit
-                  </span>
-                ) : (
+                <div className="mt-4 flex flex-wrap gap-2">
                   <Link
                     to={`/employer/shifts/${shift.id}/edit`}
-                    className="mt-4 inline-block rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+                    className="inline-block rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-bold text-sky-700"
                   >
-                    Edit
+                    View
                   </Link>
-                )}
+                  {shift.status === 'Published' ? (
+                    <span className="inline-block cursor-not-allowed rounded-full bg-slate-200 px-4 py-2 text-sm font-bold text-slate-400">
+                      Edit
+                    </span>
+                  ) : (
+                    <Link
+                      to={`/employer/shifts/${shift.id}/edit`}
+                      className="inline-block rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+                    >
+                      Edit
+                    </Link>
+                  )}
+                </div>
               </article>
             ))}
           </div>

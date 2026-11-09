@@ -13,6 +13,7 @@ import {
   shortlistCandidate,
   type CandidateListItem,
 } from '../../../services/candidateService'
+import { formatShiftWhen } from '../../../utils/shiftSchedule'
 
 const tabs = [
   { id: 'all', label: 'All Candidates' },
@@ -36,6 +37,10 @@ function formatWhen(value: string) {
     hour: 'numeric',
     minute: '2-digit',
   })
+}
+
+function formatShiftSlot(value: string) {
+  return formatShiftWhen(value)
 }
 
 function initials(name: string) {
@@ -106,6 +111,7 @@ export function EmployerCandidatesPage() {
     enabled: selectedId != null,
   })
   const hiredSelected = detailQuery.data?.statusName === 'hired' && detailQuery.data.id === selectedId
+  //Fetches and caches QR data
   const qrQuery = useQuery({
     queryKey: ['candidate-qr', selectedId],
     queryFn: () => getCandidateQr(selectedId as number),
@@ -286,7 +292,7 @@ export function EmployerCandidatesPage() {
                       </div>
                       <p className="mt-3 text-sm font-extrabold">{person.roleName || 'Custom role'}</p>
                       <p className="text-xs font-semibold text-slate-500">
-                        {formatWhen(person.startsAt)} – {formatWhen(person.endsAt)} · ₹ {person.hourlyRateAmount}/hr
+                        {formatShiftSlot(person.startsAt)} – {formatShiftSlot(person.endsAt)} · ₹ {person.hourlyRateAmount}/hr
                       </p>
                       {person.note && <p className="mt-2 text-sm font-medium text-slate-600">{person.note}</p>}
                       {skills.length > 0 && (
@@ -349,8 +355,8 @@ export function EmployerCandidatesPage() {
                               : 'Loading location'
                           }
                         />
-                        <Fact label="Starts" value={formatWhen(person.startsAt)} />
-                        <Fact label="Ends" value={formatWhen(person.endsAt)} />
+                        <Fact label="Starts" value={formatShiftSlot(person.startsAt)} />
+                        <Fact label="Ends" value={formatShiftSlot(person.endsAt)} />
                         <Fact label="Hourly pay" value={`₹ ${person.hourlyRateAmount}/hr`} />
                         <Fact
                           label="Escrow"
@@ -437,7 +443,7 @@ export function EmployerCandidatesPage() {
                   <p className="font-extrabold">{detail.roleName || 'Custom role'}</p>
                   <p className="font-medium text-slate-500">{detail.floorStation}</p>
                   <p className="font-bold text-emerald-700">
-                    {formatWhen(detail.startsAt)} – {formatWhen(detail.endsAt)}
+                    {formatShiftSlot(detail.startsAt)} – {formatShiftSlot(detail.endsAt)}
                   </p>
                 </div>
               </section>

@@ -8,6 +8,13 @@ import {
   publishShift,
   saveShiftDraft,
 } from '../../../services/shiftService'
+import {
+  customWindow,
+  formatClockLabel,
+  formatCustomLabel,
+  todayInputValue,
+  toLocalIso,
+} from '../../../utils/shiftSchedule'
 
 const roleIcons = ['☕', '🧾', '👨‍🍳', '⚡', '📦']
 const floorStation = 'Floor Bar & Pour-over'
@@ -48,7 +55,7 @@ function shiftWindow(presetIndex: number, hours: number) {
   ][presetIndex] ?? [16, 30]
   start.setHours(clock[0], clock[1], 0, 0)
   const end = new Date(start.getTime() + hours * 60 * 60 * 1000)
-  return { startsAt: start.toISOString(), endsAt: end.toISOString() }
+  return { startsAt: toLocalIso(start), endsAt: toLocalIso(end) }
 }
 
 export function PostShiftPage() {
@@ -63,6 +70,10 @@ export function PostShiftPage() {
   const [shiftRoleId, setShiftRoleId] = useState<number | null>(null)
   const [students, setStudents] = useState(1)
   const [preset, setPreset] = useState(2)
+  const [scheduleMode, setScheduleMode] = useState<'preset' | 'custom'>('preset')
+  const [customDate, setCustomDate] = useState(todayInputValue)
+  const [customStartTime, setCustomStartTime] = useState('16:30')
+  const [customEndTime, setCustomEndTime] = useState('20:30')
   const [hourlyRateId, setHourlyRateId] = useState<number | null>(null)
   const [skillIds, setSkillIds] = useState<number[]>([])
   const [radiusKm, setRadiusKm] = useState(2)
@@ -93,12 +104,28 @@ export function PostShiftPage() {
     }
   }, [skillsReady, skillOptions])
 
-  const hours = presets[preset]?.hours ?? 4
+  let customHours = 4
+  try {
+    if (scheduleMode === 'custom' && customDate && customStartTime && customEndTime) {
+      customHours = customWindow(customDate, customStartTime, customEndTime).hours
+    }
+  } catch {
+    customHours = 0
+  }
+  const hours = scheduleMode === 'custom' ? customHours : (presets[preset]?.hours ?? 4)
   const selectedRole = roleOptions.find((item) => item.id === shiftRoleId)
   const selectedRate = rateOptions.find((item) => item.id === hourlyRateId)
   const rateAmount = selectedRate?.amount ?? 0
   const total = hours * rateAmount * students
   const presetLabel = presets[preset]
+  const schedulePreviewLabel =
+    scheduleMode === 'custom'
+      ? formatCustomLabel(customDate, customStartTime, customEndTime)
+      : `${presetLabel?.label ?? 'Shift'} (Evening)`
+  const schedulePreviewTime =
+    scheduleMode === 'custom'
+      ? `${formatClockLabel(customStartTime)} – ${formatClockLabel(customEndTime)}`
+      : (presetLabel?.time ?? '')
   const selectedRadius = radii.find((item) => item.km === radiusKm) ?? radii[1]
   const listError = rolesQuery.error ?? skillsQuery.error ?? ratesQuery.error
 
@@ -122,6 +149,10 @@ export function PostShiftPage() {
     setShiftRoleId(barista?.id ?? null)
     setStudents(1)
     setPreset(2)
+    setScheduleMode('preset')
+    setCustomDate(todayInputValue())
+    setCustomStartTime('16:30')
+    setCustomEndTime('20:30')
     setUrgent(false)
     setHourlyRateId(recommended?.id ?? null)
     setSkillIds(skillOptions.filter((item) => defaultSkillNames.includes(item.name)).map((item) => item.id))
@@ -137,7 +168,10 @@ export function PostShiftPage() {
     }
     setSaving(true)
     try {
-      const window = shiftWindow(preset, hours)
+      const window =
+        scheduleMode === 'custom'
+          ? customWindow(customDate, customStartTime, customEndTime)
+          : shiftWindow(preset, hours)
       const saved = await saveShiftDraft({
         shiftRoleId,
         studentsNeeded: students,
@@ -152,7 +186,7 @@ export function PostShiftPage() {
       setShiftId(saved.id)
       showNotice('Updated Successfully', 'success')
     } catch (error) {
-      showNotice(readApiError(error), 'error')
+      showNotice(error instanceof Error ? error.message : readApiError(error), 'error')
     } finally {
       setSaving(false)
     }
@@ -246,9 +280,14 @@ export function PostShiftPage() {
                   <button
                     key={`${item.label}-${item.time}`}
                     type="button"
-                    onClick={() => setPreset(index)}
+                    onClick={() => {
+                      setPreset(index)
+                      setScheduleMode('preset')
+                    }}
                     className={`cursor-pointer rounded-2xl border px-3 py-3 text-left ${
-                      preset === index ? 'border-brand-300 bg-brand-50' : 'border-slate-200 bg-white'
+                      scheduleMode === 'preset' && preset === index
+                        ? 'border-brand-300 bg-brand-50'
+                        : 'border-slate-200 bg-white'
                     }`}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{item.label}</p>
@@ -258,6 +297,74 @@ export function PostShiftPage() {
                     </p>
                   </button>
                 ))}
+              </div>
+
+              <div
+                className={`mt-4 rounded-2xl border px-4 py-4 ${
+                  scheduleMode === 'custom' ? 'border-brand-300 bg-brand-50/60' : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-500">Or choose a date and time</p>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleMode('custom')}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold ${
+                      scheduleMode === 'custom' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    Custom schedule
+                  </button>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Date</span>
+                    <input
+                      type="date"
+                      value={customDate}
+                      min={todayInputValue()}
+                      onChange={(event) => {
+                        setCustomDate(event.target.value)
+                        setScheduleMode('custom')
+                      }}
+                      onFocus={() => setScheduleMode('custom')}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Start time</span>
+                    <input
+                      type="time"
+                      value={customStartTime}
+                      onChange={(event) => {
+                        setCustomStartTime(event.target.value)
+                        setScheduleMode('custom')
+                      }}
+                      onFocus={() => setScheduleMode('custom')}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">End time</span>
+                    <input
+                      type="time"
+                      value={customEndTime}
+                      onChange={(event) => {
+                        setCustomEndTime(event.target.value)
+                        setScheduleMode('custom')
+                      }}
+                      onFocus={() => setScheduleMode('custom')}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-brand-400"
+                    />
+                  </label>
+                </div>
+                {scheduleMode === 'custom' && (
+                  <p className="mt-3 text-xs font-semibold text-slate-500">
+                    {hours > 0
+                      ? `${hours % 1 === 0 ? hours.toFixed(0) : hours.toFixed(1)} hrs selected · ${formatCustomLabel(customDate, customStartTime, customEndTime)}`
+                      : 'End time must be after start time.'}
+                  </p>
+                )}
               </div>
             </Section>
 
@@ -390,8 +497,8 @@ export function PostShiftPage() {
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-[11px] font-bold uppercase text-slate-400">Shift Window</p>
-                  <p className="mt-1 font-bold">{presetLabel?.label} (Evening)</p>
-                  <p className="font-semibold text-slate-600">{presetLabel?.time}</p>
+                  <p className="mt-1 font-bold">{schedulePreviewLabel}</p>
+                  <p className="font-semibold text-slate-600">{schedulePreviewTime}</p>
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase text-slate-400">Escrow Guarantee</p>

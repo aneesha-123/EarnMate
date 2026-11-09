@@ -35,7 +35,7 @@ public class EmployerRosterController : ControllerBase
         return Ok(ApiResponse<EmployerRosterResult>.Ok(result));
     }
 
-    // Scan a student QR. Token is hashed and matched to ShiftCheckInCode for this employer.
+    // Scan a student QR. First scan checks in; second scan checks out while the window is open.
     [HttpPost("scan")]
     public async Task<IActionResult> Scan(
         [FromBody] CheckInScanRequest request,
@@ -74,6 +74,15 @@ public class EmployerRosterController : ControllerBase
             );
         }
 
+        if (status == CheckInScanStatus.CheckoutWindowClosed)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail(
+                    "Check-out scan window has closed. Approve the missing check-out from the roster."
+                )
+            );
+        }
+
         if (status == CheckInScanStatus.Duplicate)
         {
             return BadRequest(
@@ -88,8 +97,65 @@ public class EmployerRosterController : ControllerBase
             );
         }
 
+        var message =
+            result!.Action == "CheckOut"
+                ? "Student checked out successfully."
+                : "Student checked in successfully.";
+
+        return Ok(ApiResponse<CheckInScanResult>.Ok(result, message));
+    }
+
+    // Employer approves a missing check-out when the QR scan window has closed.
+    [HttpPost("{applicationId:int}/correct-checkout")]
+    public async Task<IActionResult> CorrectCheckout(
+        int applicationId,
+        [FromBody] CorrectCheckoutRequest? request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employerUserId))
+        {
+            return Unauthorized(ApiResponse<object>.Fail("Login is required."));
+        }
+
+        var (status, result) = await _roster.CorrectCheckoutAsync(
+            employerUserId,
+            applicationId,
+            request?.CheckedOutAt,
+            cancellationToken
+        );
+
+        if (status == CheckoutCorrectionStatus.NotFound)
+        {
+            return NotFound(ApiResponse<object>.Fail("Hired student was not found on your roster."));
+        }
+
+        if (status == CheckoutCorrectionStatus.NotCheckedIn)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("Student must be checked in before approving check-out.")
+            );
+        }
+
+        if (status == CheckoutCorrectionStatus.AlreadyCompleted)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("This student already completed check-out.")
+            );
+        }
+
+        if (status == CheckoutCorrectionStatus.InvalidTime)
+        {
+            return BadRequest(
+                ApiResponse<object>.Fail("Check-out time must be after check-in time.")
+            );
+        }
+
         return Ok(
-            ApiResponse<CheckInScanResult>.Ok(result!, "Student checked in successfully.")
+            ApiResponse<CheckoutCorrectionResult>.Ok(
+                result!,
+                "Missing check-out approved."
+            )
         );
     }
 }

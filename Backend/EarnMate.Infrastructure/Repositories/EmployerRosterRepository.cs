@@ -107,6 +107,46 @@ public class EmployerRosterRepository : IEmployerRosterRepository
         return rows.FirstOrDefault();
     }
 
+    public async Task<CheckoutCorrectionContextRow?> GetCorrectionContextAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db.Set<CheckoutCorrectionContextRow>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT
+                    a.Id AS ApplicationId,
+                    a.ShiftId,
+                    a.StudentUserId,
+                    s.StartsAt,
+                    s.EndsAt,
+                    sp.FullName,
+                    COALESCE(role.Name, s.CustomRoleName) AS RoleName,
+                    att.CheckedInAt,
+                    att.CheckedOutAt
+                FROM dbo.ShiftApplication AS a
+                INNER JOIN dbo.Shift AS s
+                    ON s.Id = a.ShiftId
+                   AND s.EmployerUserId = {employerUserId}
+                INNER JOIN dbo.StudentProfile AS sp
+                    ON sp.UserId = a.StudentUserId
+                LEFT JOIN dbo.ShiftRoles AS role
+                    ON role.Id = s.ShiftRoleId
+                LEFT JOIN dbo.ShiftAttendance AS att
+                    ON att.ApplicationId = a.Id
+                WHERE a.Id = {applicationId}
+                  AND a.Status = 4
+                  AND a.HiredAt IS NOT NULL
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault();
+    }
+
     public async Task<bool> RecordCheckInAsync(
         int employerUserId,
         int studentUserId,
@@ -154,5 +194,33 @@ public class EmployerRosterRepository : IEmployerRosterRepository
         {
             return false;
         }
+    }
+
+    public async Task<bool> RecordCheckOutAsync(
+        int employerUserId,
+        int applicationId,
+        DateTime checkedOutAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var existing = await _db.ShiftAttendances.FirstOrDefaultAsync(
+            row => row.ApplicationId == applicationId && row.EmployerUserId == employerUserId,
+            cancellationToken
+        );
+
+        if (existing is null || existing.CheckedInAt is null || existing.CheckedOutAt is not null)
+        {
+            return false;
+        }
+
+        if (checkedOutAt < existing.CheckedInAt.Value)
+        {
+            return false;
+        }
+
+        existing.CheckedOutAt = checkedOutAt;
+        existing.CheckedOutByUserId = employerUserId;
+        await _db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }

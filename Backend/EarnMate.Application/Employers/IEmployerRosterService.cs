@@ -10,10 +10,18 @@ public interface IEmployerRosterService
         CancellationToken cancellationToken = default
     );
 
-    // Employer camera scan. Token is the QR payload; never trust ids from the client.
+    // Employer camera scan. Same QR does check-in first, then check-out.
     Task<(CheckInScanStatus Status, CheckInScanResult? Result)> CheckInFromQrAsync(
         int employerUserId,
         string? token,
+        CancellationToken cancellationToken = default
+    );
+
+    // Employer approves a missing check-out after the scan window closed.
+    Task<(CheckoutCorrectionStatus Status, CheckoutCorrectionResult? Result)> CorrectCheckoutAsync(
+        int employerUserId,
+        int applicationId,
+        DateTime? checkedOutAt,
         CancellationToken cancellationToken = default
     );
 }
