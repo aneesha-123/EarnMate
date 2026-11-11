@@ -20,6 +20,15 @@ public class StudentService : IStudentService
         return _profiles.GetByUserIdAsync(userId, cancellationToken);
     }
 
+    public async Task<StudentProfileV2Response?> GetMyProfileV2Async(
+        int userId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var profile = await GetMyProfileAsync(userId, cancellationToken);
+        return profile is null ? null : StudentProfileV2Response.From(profile);
+    }
+
     public async Task<UpdateStudentProfileResult> UpdateMyProfileAsync(
         int userId,
         UpdateStudentProfileRequest request,

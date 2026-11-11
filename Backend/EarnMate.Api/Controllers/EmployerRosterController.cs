@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Asp.Versioning;
 using EarnMate.Application.Employers;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
@@ -8,7 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace EarnMate.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/employer/roster")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/employer/roster")]
 [Authorize(Roles = "Employer")]
 public class EmployerRosterController : ControllerBase
 {

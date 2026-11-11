@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using System.Text.Json;
+using Asp.Versioning;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Students;
@@ -10,7 +11,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace EarnMate.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/students")]
+[ApiVersion(1.0)]
+[ApiVersion(2.0)]
+[Route("api/v{version:apiVersion}/students")]
 [Authorize(Roles = "Student")]
 public class StudentsController : ControllerBase
 {
@@ -31,7 +34,9 @@ public class StudentsController : ControllerBase
         _updateValidator = updateValidator;
     }
 
+    // V1 contract unchanged — used by the current React client (/api/v1/students/me).
     [HttpGet("me")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var userIdText = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -51,7 +56,30 @@ public class StudentsController : ControllerBase
         return Ok(ApiResponse<StudentProfileResponse>.Ok(profile));
     }
 
+    // V2 reuses the same service query and adds IsProfileComplete — no duplicated business logic.
+    [HttpGet("me")]
+    [MapToApiVersion(2.0)]
+    public async Task<IActionResult> MeV2(CancellationToken cancellationToken)
+    {
+        var userIdText = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdText, out var userId))
+        {
+            return Unauthorized(ApiResponse<StudentProfileV2Response>.Fail("Login is required."));
+        }
+
+        var profile = await _students.GetMyProfileV2Async(userId, cancellationToken);
+        if (profile is null)
+        {
+            return NotFound(
+                ApiResponse<StudentProfileV2Response>.Fail("Student profile was not found.")
+            );
+        }
+
+        return Ok(ApiResponse<StudentProfileV2Response>.Ok(profile));
+    }
+
     [HttpPut("me")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> UpdateMe(CancellationToken cancellationToken = default)
     {
         var userIdText = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -106,6 +134,7 @@ public class StudentsController : ControllerBase
     }
 
     [HttpGet("applications")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> ListApplications(
         [FromQuery] string? status,
         [FromQuery] string? keyword,
@@ -139,6 +168,7 @@ public class StudentsController : ControllerBase
     // Look up the QR for one hired application. Does not create a code.
     // generated=false means the student is hired but the shop has not generated a QR yet.
     [HttpGet("applications/{id:int}/qr")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> ApplicationQr(int id, CancellationToken cancellationToken)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
@@ -157,6 +187,7 @@ public class StudentsController : ControllerBase
     }
 
     [HttpPost("applications/{id:int}/accept")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> OfferAccept(int id, CancellationToken cancellationToken)
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var studentUserId))
@@ -194,6 +225,7 @@ public class StudentsController : ControllerBase
     }
 
     [HttpPost("applications")]
+    [MapToApiVersion(1.0)]
     public async Task<IActionResult> Apply(
         StudentApplyRequest request,
         CancellationToken cancellationToken

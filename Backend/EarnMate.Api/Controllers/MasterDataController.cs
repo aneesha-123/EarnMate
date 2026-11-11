@@ -1,4 +1,5 @@
-﻿using EarnMate.Application.MasterData;
+﻿using Asp.Versioning;
+using EarnMate.Application.MasterData;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace EarnMate.Api.Controllers;
 
 [ApiController]
-[Route("api/v1")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}")]
 public class MasterDataController : ControllerBase
 {
     private readonly IMasterDataService _masterData;

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Asp.Versioning;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Shifts;
@@ -8,7 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace EarnMate.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/shiftList")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/shiftList")]
 [Authorize(Roles = "Student")]
 public class ShiftListController : ControllerBase
 {

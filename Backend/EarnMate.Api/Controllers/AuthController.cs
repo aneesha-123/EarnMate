@@ -1,4 +1,5 @@
-﻿using EarnMate.Application.Auth;
+﻿using Asp.Versioning;
+using EarnMate.Application.Auth;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
 using FluentValidation;
@@ -7,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace EarnMate.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/auth")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;

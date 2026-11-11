@@ -1,12 +1,16 @@
 using System.Text;
+using Asp.Versioning;
 using EarnMate.Api.Error;
+using EarnMate.Api.Swagger;
 using EarnMate.Application.Auth;
 using EarnMate.Application.Mapping;
 using EarnMate.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace EarnMate.Api
 {
@@ -25,7 +29,6 @@ namespace EarnMate.Api
             try
             {
                 builder.Host.UseSerilog();
-                // Add services to the container.
 
                 builder.Services.AddControllers();
                 builder
@@ -61,7 +64,25 @@ namespace EarnMate.Api
                 builder.Services.AddInfrastructure(builder.Configuration);
                 builder.Services.AddSingleton<JwtTokenGenerator>();
 
-                // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+                // URL segment versioning: /api/v1/... and /api/v2/...
+                // Default remains 1.0 so existing frontend routes stay valid.
+                builder
+                    .Services.AddApiVersioning(options =>
+                    {
+                        options.DefaultApiVersion = new ApiVersion(1, 0);
+                        options.AssumeDefaultVersionWhenUnspecified = true;
+                        options.ReportApiVersions = true;
+                        options.ApiVersionReader = new UrlSegmentApiVersionReader();
+                    })
+                    .AddMvc()
+                    .AddApiExplorer(options =>
+                    {
+                        // Group names become "v1", "v2" for Swagger docs.
+                        options.GroupNameFormat = "'v'VVV";
+                        options.SubstituteApiVersionInUrl = true;
+                    });
+
+                builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerOptions>();
                 builder.Services.AddEndpointsApiExplorer();
                 builder.Services.AddSwaggerGen(options =>
                 {
@@ -103,11 +124,20 @@ namespace EarnMate.Api
                 app.UseExceptionHandler();
                 app.UseSerilogRequestLogging();
 
-                // Configure the HTTP request pipeline.
                 if (app.Environment.IsDevelopment())
                 {
                     app.UseSwagger();
-                    app.UseSwaggerUI();
+                    app.UseSwaggerUI(options =>
+                    {
+                        // Version dropdown: one document per discovered API version.
+                        foreach (var description in app.DescribeApiVersions())
+                        {
+                            options.SwaggerEndpoint(
+                                $"/swagger/{description.GroupName}/swagger.json",
+                                $"EarnMate {description.GroupName.ToUpperInvariant()}"
+                            );
+                        }
+                    });
                 }
 
                 //app.UseHttpsRedirection();
