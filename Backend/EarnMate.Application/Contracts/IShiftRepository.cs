@@ -35,4 +35,17 @@ public interface IShiftRepository : IRepository<Shift>
         IReadOnlyCollection<int> skillIds,
         CancellationToken cancellationToken = default
     );
+
+    Task<int?> GetEmployerUserIdByShiftIdAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Students with an active offer or hire on the shift (for schedule-change notices).
+    /// </summary>
+    Task<IReadOnlyList<ShiftAssigneeNotifyRow>> ListAssignedStudentRecipientsAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    );
 }

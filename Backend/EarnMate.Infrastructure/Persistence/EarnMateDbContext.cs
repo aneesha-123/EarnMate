@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Domain.Entities.Employer;
+using EarnMate.Domain.Entities.Notification;
 using EarnMate.Domain.Entities.Shift;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,7 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<ShiftSkill> ShiftSkills => Set<ShiftSkill>();
         public DbSet<ShiftCheckInCode> ShiftCheckInCodes => Set<ShiftCheckInCode>();
         public DbSet<ShiftAttendance> ShiftAttendances => Set<ShiftAttendance>();
+        public DbSet<Notification> Notifications => Set<Notification>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

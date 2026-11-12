@@ -35,4 +35,10 @@ public interface IStudentApplicationRepository
         int applicationId,
         CancellationToken cancellationToken = default
     );
+
+    Task<ApplicationNotifyContextRow?> GetNotifyContextForStudentAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
 }

@@ -130,12 +130,13 @@ namespace EarnMate.Infrastructure.Auth
     // DIP: Notification abstraction
     // =====================================
 
-    public interface INotificationService
+    // Learning-only demo name; real inbox API uses EarnMate.Application.Notifications.INotificationService.
+    public interface IDemoNotificationService
     {
         void Send(string message);
     }
 
-    public class EmailService : INotificationService
+    public class EmailService : IDemoNotificationService
     {
         public void Send(string message)
         {
@@ -144,7 +145,7 @@ namespace EarnMate.Infrastructure.Auth
     }
 
     // Another notification implementation
-    public class SmsService : INotificationService
+    public class SmsService : IDemoNotificationService
     {
         public void Send(string message)
         {
@@ -171,12 +172,12 @@ namespace EarnMate.Infrastructure.Auth
     public class Hospital
     {
         private readonly IPatientRepository _repository;
-        private readonly INotificationService _notification;
+        private readonly IDemoNotificationService _notification;
 
         // Constructor Dependency Injection
         public Hospital(
             IPatientRepository repository,
-            INotificationService notification)
+            IDemoNotificationService notification)
         {
             _repository = repository;
             _notification = notification;
@@ -209,7 +210,7 @@ namespace EarnMate.Infrastructure.Auth
             IPatientRepository repository =
                 new MySQLDatabase();
 
-            INotificationService notification =
+            IDemoNotificationService notification =
                 new EmailService();
 
             Hospital hospital =

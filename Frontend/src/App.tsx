@@ -15,10 +15,17 @@ import { PostShiftPage } from './features/employer/pages/PostShiftPage'
 import { EmployerShiftListPage } from './features/employer/pages/EmployerShiftListPage'
 import { EditShiftPage } from './features/employer/pages/EditShiftPage'
 import { EmployerCandidatesPage } from './features/employer/pages/EmployerCandidatesPage'
+import { NotificationConnectionHost } from './features/notifications/NotificationConnectionHost'
+
 function RequireAuth() {
   const token = localStorage.getItem('earnmate_token')
   if (!token) return <Navigate to="/login" replace />
-  return <Outlet />
+  return (
+    <>
+      <NotificationConnectionHost />
+      <Outlet />
+    </>
+  )
 }
 export default function App() {
   return (

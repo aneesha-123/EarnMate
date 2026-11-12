@@ -1,6 +1,8 @@
 using EarnMate.Application.Auth;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Notifications;
+using Microsoft.Extensions.Logging;
 
 namespace EarnMate.Application.Employers;
 
@@ -10,10 +12,18 @@ public class EmployerRosterService : IEmployerRosterService
     private static readonly TimeSpan LateCheckInGrace = TimeSpan.FromMinutes(60);
 
     private readonly IEmployerRosterRepository _roster;
+    private readonly INotificationDeliveryService _notifications;
+    private readonly ILogger<EmployerRosterService> _logger;
 
-    public EmployerRosterService(IEmployerRosterRepository roster)
+    public EmployerRosterService(
+        IEmployerRosterRepository roster,
+        INotificationDeliveryService notifications,
+        ILogger<EmployerRosterService> logger
+    )
     {
         _roster = roster;
+        _notifications = notifications;
+        _logger = logger;
     }
 
     public async Task<EmployerRosterResult> GetWeeklyRosterAsync(
@@ -179,6 +189,24 @@ public class EmployerRosterService : IEmployerRosterService
         if (!savedIn)
         {
             return (CheckInScanStatus.Duplicate, null);
+        }
+
+        // Employer scanned (actor) — notify the student only.
+        if (context.StudentUserId > 0 && context.StudentUserId != employerUserId)
+        {
+            await _notifications.TryDeliverAsync(
+                context.StudentUserId,
+                new CreateNotificationRequest
+                {
+                    Title = "Check-in confirmed",
+                    Message = $"Your check-in for {shiftTitle} was recorded.",
+                    Type = NotificationTypes.AttendanceCheckIn,
+                    ReferenceId = context.ApplicationId,
+                    ReferenceType = NotificationReferenceTypes.ShiftApplication,
+                },
+                _logger,
+                cancellationToken
+            );
         }
 
         return (

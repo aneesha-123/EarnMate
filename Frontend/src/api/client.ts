@@ -1,5 +1,6 @@
 import axios, { isAxiosError } from 'axios'
 import { apiRoutes } from './routs'
+import { stopNotificationConnection } from '../services/notificationConnection'
 
 const apiUrl = import.meta.env.VITE_API_BASE_URL
 
@@ -61,6 +62,8 @@ apiClient.interceptors.response.use(
     } catch (refreshError) {
       localStorage.removeItem('earnmate_token')
       localStorage.removeItem('earnmate_refresh_token')
+      void stopNotificationConnection({ force: true })
+      window.dispatchEvent(new Event('earnmate:session-ended'))
       return Promise.reject(refreshError)
     }
   },

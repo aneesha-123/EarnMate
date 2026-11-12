@@ -1,9 +1,12 @@
 using System.Text;
 using Asp.Versioning;
 using EarnMate.Api.Error;
+using EarnMate.Api.Hubs;
+using EarnMate.Api.Notifications;
 using EarnMate.Api.Swagger;
 using EarnMate.Application.Auth;
 using EarnMate.Application.Mapping;
+using EarnMate.Application.Notifications;
 using EarnMate.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -31,6 +34,7 @@ namespace EarnMate.Api
                 builder.Host.UseSerilog();
 
                 builder.Services.AddControllers();
+                builder.Services.AddSignalR();
                 builder
                     .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     .AddJwtBearer(options =>
@@ -47,9 +51,31 @@ namespace EarnMate.Api
                                 Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)
                             ),
                         };
+
+                        // Browser WebSockets cannot set Authorization headers; the JS client
+                        // sends the JWT as access_token on the hub URL only. Do not log it.
+                        options.Events = new JwtBearerEvents
+                        {
+                            OnMessageReceived = context =>
+                            {
+                                var accessToken = context.Request.Query["access_token"];
+                                var path = context.HttpContext.Request.Path;
+                                if (
+                                    !string.IsNullOrEmpty(accessToken)
+                                    && path.StartsWithSegments("/hubs/notifications")
+                                )
+                                {
+                                    context.Token = accessToken;
+                                }
+
+                                return Task.CompletedTask;
+                            },
+                        };
                     });
                 builder.Services.AddAutoMapper(typeof(AuthProfile).Assembly);
 
+                // Explicit origins + credentials required for SignalR negotiate / WebSockets
+                // from the Vite React app (not AllowAnyOrigin).
                 builder.Services.AddCors(options =>
                 {
                     options.AddPolicy(
@@ -59,10 +85,15 @@ namespace EarnMate.Api
                                 .WithOrigins("http://localhost:5173", "http://localhost:5174")
                                 .AllowAnyHeader()
                                 .AllowAnyMethod()
+                                .AllowCredentials()
                     );
                 });
                 builder.Services.AddInfrastructure(builder.Configuration);
                 builder.Services.AddSingleton<JwtTokenGenerator>();
+                builder.Services.AddScoped<
+                    INotificationRealtimePublisher,
+                    NotificationRealtimePublisher
+                >();
 
                 // URL segment versioning: /api/v1/... and /api/v2/...
                 // Default remains 1.0 so existing frontend routes stay valid.
@@ -122,6 +153,7 @@ namespace EarnMate.Api
                 var app = builder.Build();
 
                 app.UseExceptionHandler();
+                // Default template uses RequestPath (no query string), so hub access_token is not logged.
                 app.UseSerilogRequestLogging();
 
                 if (app.Environment.IsDevelopment())
@@ -146,6 +178,7 @@ namespace EarnMate.Api
                 app.UseAuthorization();
 
                 app.MapControllers();
+                app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
                 app.Run();
             }

@@ -177,4 +177,39 @@ public class ShiftRepository : Repository<Shift>, IShiftRepository
             Db.ShiftSkills.Add(new ShiftSkill { ShiftId = shiftId, SkillId = skillId });
         }
     }
+
+    public Task<int?> GetEmployerUserIdByShiftIdAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Db
+            .Shifts.AsNoTracking()
+            .Where(shift => shift.Id == shiftId)
+            .Select(shift => (int?)shift.EmployerUserId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ShiftAssigneeNotifyRow>> ListAssignedStudentRecipientsAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Status 4 = hired, 6 = offered (see StudentApplicationList mapping).
+        var rows = await Db.Set<ShiftAssigneeNotifyRow>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT
+                    a.StudentUserId,
+                    a.Id AS ApplicationId
+                FROM dbo.ShiftApplication AS a
+                WHERE a.ShiftId = {shiftId}
+                  AND a.Status IN (4, 6)
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows;
+    }
 }

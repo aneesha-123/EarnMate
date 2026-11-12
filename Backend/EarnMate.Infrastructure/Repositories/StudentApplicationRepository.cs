@@ -154,4 +154,34 @@ public class StudentApplicationRepository : IStudentApplicationRepository
             .Select(code => code.ProtectedToken)
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<ApplicationNotifyContextRow?> GetNotifyContextForStudentAsync(
+        int studentUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db.Set<ApplicationNotifyContextRow>()
+            .FromSqlInterpolated(
+                $"""
+                SELECT
+                    a.Id AS ApplicationId,
+                    a.ShiftId,
+                    a.StudentUserId,
+                    s.EmployerUserId,
+                    COALESCE(role.Name, s.CustomRoleName) AS RoleName
+                FROM dbo.ShiftApplication AS a
+                INNER JOIN dbo.Shift AS s
+                    ON s.Id = a.ShiftId
+                LEFT JOIN dbo.ShiftRoles AS role
+                    ON role.Id = s.ShiftRoleId
+                WHERE a.Id = {applicationId}
+                  AND a.StudentUserId = {studentUserId}
+                """
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.FirstOrDefault();
+    }
 }

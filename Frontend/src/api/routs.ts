@@ -45,4 +45,11 @@ export const apiRoutes = {
     skills: '/api/v1/skills',
     hourlyRates: '/api/v1/hourly-rates',
     shiftList: '/api/v1/shiftList',
+    notifications: {
+        list: '/api/v1/notifications',
+        unreadCount: '/api/v1/notifications/unread-count',
+        testPush: '/api/v1/notifications/test-push',
+        markRead: (id: number) => `/api/v1/notifications/${id}/read`,
+        markAllRead: '/api/v1/notifications/read-all',
+    },
 } as const

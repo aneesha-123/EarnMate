@@ -1,6 +1,11 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { logout as logoutSession } from '../../services/authService'
+import { stopNotificationConnection } from '../../services/notificationConnection'
+import { NotificationBell } from '../../features/notifications/components/NotificationBell'
+import { clearNotificationQueryCache } from '../../features/notifications/notificationCache'
+import { emitSessionEnded } from '../../features/notifications/hooks/useNotificationQuerySync'
 
 type AppHeaderProps = {
   name?: string
@@ -24,6 +29,7 @@ export function AppHeader({
   ownerName,
 }: AppHeaderProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [menuOpen, setMenuOpen] = useState(false)
   const displayName = variant === 'employer' ? ownerName || name : name
   const initials = displayName
@@ -60,6 +66,9 @@ export function AppHeader({
     try {
       await logoutSession()
     } finally {
+      await stopNotificationConnection({ force: true })
+      clearNotificationQueryCache(queryClient)
+      emitSessionEnded()
       localStorage.removeItem('earnmate_token')
       localStorage.removeItem('earnmate_refresh_token')
       navigate('/login')
@@ -95,10 +104,11 @@ export function AppHeader({
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <NotificationBell audience="employer" />
             <NavLink
               to="/employer/post-shift"
-              className="cursor-pointer rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-bold text-white"
+              className="hidden cursor-pointer rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-bold text-white sm:inline-flex"
             >
               Post New Shift
             </NavLink>
@@ -156,18 +166,21 @@ export function AppHeader({
           )}
         </nav>
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 py-1 pl-1 pr-3 font-sans text-sm font-medium text-slate-700"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
-              {initials}
-            </span>
-            <span className="max-w-32 truncate">{name ?? 'Profile'}</span>
-          </button>
-          {accountMenu()}
+        <div className="flex items-center gap-2 lg:ml-2">
+          <NotificationBell audience="student" />
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 py-1 pl-1 pr-3 font-sans text-sm font-medium text-slate-700"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+                {initials}
+              </span>
+              <span className="max-w-32 truncate">{name ?? 'Profile'}</span>
+            </button>
+            {accountMenu()}
+          </div>
         </div>
       </div>
     </header>

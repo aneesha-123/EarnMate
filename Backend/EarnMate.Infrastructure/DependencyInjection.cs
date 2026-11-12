@@ -9,6 +9,7 @@ using EarnMate.Application.Contracts;
 using EarnMate.Application.Employers;
 using EarnMate.Application.MasterData;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Notifications;
 using EarnMate.Application.Shifts;
 using EarnMate.Application.Students;
 using EarnMate.Application.Validation;
@@ -59,6 +60,9 @@ namespace EarnMate.Infrastructure
             services.AddScoped<IStudentApplicationService, StudentApplicationService>();
             services.AddScoped<IEmployerRosterRepository, EmployerRosterRepository>();
             services.AddScoped<IEmployerRosterService, EmployerRosterService>();
+            services.AddScoped<INotificationRepository, NotificationRepository>();
+            services.AddScoped<INotificationService, NotificationService>();
+            services.AddScoped<INotificationDeliveryService, NotificationDeliveryService>();
             services.AddScoped<IValidator<SaveShiftRequest>, SaveShiftRequestValidator>();
             services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordRequestValidator>();
             services.AddScoped<

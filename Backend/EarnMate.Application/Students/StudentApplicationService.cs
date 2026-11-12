@@ -1,24 +1,35 @@
 using EarnMate.Application.Candidates;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Notifications;
+using Microsoft.Extensions.Logging;
 
 namespace EarnMate.Application.Students;
 
 public class StudentApplicationService : IStudentApplicationService
 {
     private readonly IStudentApplicationRepository _applications;
+    private readonly IShiftRepository _shifts;
     private readonly ICheckInTokenProtector _tokens;
+    private readonly INotificationDeliveryService _notifications;
+    private readonly ILogger<StudentApplicationService> _logger;
 
     public StudentApplicationService(
         IStudentApplicationRepository applications,
-        ICheckInTokenProtector tokens
+        IShiftRepository shifts,
+        ICheckInTokenProtector tokens,
+        INotificationDeliveryService notifications,
+        ILogger<StudentApplicationService> logger
     )
     {
         _applications = applications;
+        _shifts = shifts;
         _tokens = tokens;
+        _notifications = notifications;
+        _logger = logger;
     }
 
-    public Task<StudentApplyResult> ApplyAsync(
+    public async Task<StudentApplyResult> ApplyAsync(
         int studentUserId,
         int shiftId,
         CancellationToken cancellationToken = default
@@ -26,10 +37,40 @@ public class StudentApplicationService : IStudentApplicationService
     {
         if (shiftId <= 0)
         {
-            return Task.FromResult(new StudentApplyResult { Updated = 0 });
+            return new StudentApplyResult { Updated = 0 };
         }
 
-        return _applications.ApplyAsync(studentUserId, shiftId, cancellationToken);
+        var result = await _applications.ApplyAsync(studentUserId, shiftId, cancellationToken);
+        if (result.Updated != 1)
+        {
+            return result;
+        }
+
+        // Employer is not the actor; notify shop owner about the new application.
+        var employerUserId = await _shifts.GetEmployerUserIdByShiftIdAsync(
+            shiftId,
+            cancellationToken
+        );
+        if (employerUserId is > 0)
+        {
+            await _notifications.TryDeliverAsync(
+                employerUserId.Value,
+                new CreateNotificationRequest
+                {
+                    Title = "New application",
+                    Message = "A student applied to your shift.",
+                    Type = NotificationTypes.ApplicationSubmitted,
+                    ReferenceId = result.ApplicationId ?? shiftId,
+                    ReferenceType = result.ApplicationId is > 0
+                        ? NotificationReferenceTypes.ShiftApplication
+                        : NotificationReferenceTypes.Shift,
+                },
+                _logger,
+                cancellationToken
+            );
+        }
+
+        return result;
     }
 
     public Task<StudentApplicationListResult> ListAsync(
@@ -56,7 +97,7 @@ public class StudentApplicationService : IStudentApplicationService
         );
     }
 
-    public Task<int> OfferAcceptAsync(
+    public async Task<int> OfferAcceptAsync(
         int studentUserId,
         int applicationId,
         CancellationToken cancellationToken = default
@@ -64,10 +105,45 @@ public class StudentApplicationService : IStudentApplicationService
     {
         if (applicationId <= 0)
         {
-            return Task.FromResult(0);
+            return 0;
         }
 
-        return _applications.OfferAcceptAsync(studentUserId, applicationId, cancellationToken);
+        var updated = await _applications.OfferAcceptAsync(
+            studentUserId,
+            applicationId,
+            cancellationToken
+        );
+        if (updated != 1)
+        {
+            return updated;
+        }
+
+        var context = await _applications.GetNotifyContextForStudentAsync(
+            studentUserId,
+            applicationId,
+            cancellationToken
+        );
+        if (context is null || context.EmployerUserId <= 0)
+        {
+            return updated;
+        }
+
+        var shiftTitle = string.IsNullOrWhiteSpace(context.RoleName) ? "your shift" : context.RoleName;
+        await _notifications.TryDeliverAsync(
+            context.EmployerUserId,
+            new CreateNotificationRequest
+            {
+                Title = "Offer accepted",
+                Message = $"A student accepted the offer for {shiftTitle}.",
+                Type = NotificationTypes.OfferAccepted,
+                ReferenceId = applicationId,
+                ReferenceType = NotificationReferenceTypes.ShiftApplication,
+            },
+            _logger,
+            cancellationToken
+        );
+
+        return updated;
     }
 
     // GET /applications/{id}/qr. Hired applications with no row return generated=false and no token.

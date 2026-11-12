@@ -1,16 +1,26 @@
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Notifications;
 using EarnMate.Domain.Entities.Shift;
+using Microsoft.Extensions.Logging;
 
 namespace EarnMate.Application.Shifts;
 
 public class ShiftService : IShiftService
 {
     private readonly IShiftRepository _shifts;
+    private readonly INotificationDeliveryService _notifications;
+    private readonly ILogger<ShiftService> _logger;
 
-    public ShiftService(IShiftRepository shifts)
+    public ShiftService(
+        IShiftRepository shifts,
+        INotificationDeliveryService notifications,
+        ILogger<ShiftService> logger
+    )
     {
         _shifts = shifts;
+        _notifications = notifications;
+        _logger = logger;
     }
 
     public async Task<SaveShiftResult> SaveDraftAsync(
@@ -168,6 +178,15 @@ public class ShiftService : IShiftService
             );
         }
 
+        var scheduleChanged =
+            shift.StartsAt != request.StartsAt
+            || shift.EndsAt != request.EndsAt
+            || !string.Equals(
+                shift.FloorStation,
+                request.FloorStation.Trim(),
+                StringComparison.Ordinal
+            );
+
         shift.ShiftRoleId = request.ShiftRoleId is > 0 ? request.ShiftRoleId : null;
         shift.CustomRoleName = string.IsNullOrWhiteSpace(request.CustomRoleName)
             ? null
@@ -185,9 +204,50 @@ public class ShiftService : IShiftService
         await _shifts.SaveChangesAsync(cancellationToken);
 
         var updated = await _shifts.GetForEmployerAsync(shift.Id, employerUserId, cancellationToken);
-        return updated is null
-            ? SaveShiftResult.Fail("Shift could not be updated.")
-            : SaveShiftResult.Ok(updated);
+        if (updated is null)
+        {
+            return SaveShiftResult.Fail("Shift could not be updated.");
+        }
+
+        // Cancel does not exist. Notify offered/hired students when a published shift changes.
+        if (shift.Status == ShiftStatus.Published && scheduleChanged)
+        {
+            var recipients = await _shifts.ListAssignedStudentRecipientsAsync(
+                shift.Id,
+                cancellationToken
+            );
+            var title = string.IsNullOrWhiteSpace(updated.ShiftRoleName)
+                ? (
+                    string.IsNullOrWhiteSpace(updated.CustomRoleName)
+                        ? "your shift"
+                        : updated.CustomRoleName
+                )
+                : updated.ShiftRoleName;
+
+            foreach (var recipient in recipients)
+            {
+                if (recipient.StudentUserId <= 0 || recipient.StudentUserId == employerUserId)
+                {
+                    continue;
+                }
+
+                await _notifications.TryDeliverAsync(
+                    recipient.StudentUserId,
+                    new CreateNotificationRequest
+                    {
+                        Title = "Shift updated",
+                        Message = $"Details for {title} were updated. Review the latest schedule.",
+                        Type = NotificationTypes.ShiftUpdated,
+                        ReferenceId = shift.Id,
+                        ReferenceType = NotificationReferenceTypes.Shift,
+                    },
+                    _logger,
+                    cancellationToken
+                );
+            }
+        }
+
+        return SaveShiftResult.Ok(updated);
     }
 
     private async Task<string?> ValidateLookupsAsync(
