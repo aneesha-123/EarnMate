@@ -5,10 +5,14 @@ import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
 import { VerifyOtpPage } from './features/auth/pages/VerifyOtpPage'
 import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
 import { StudentProfilePage } from './features/student/pages/StudentProfilePage'
+import { StudentDashboardPage } from './features/student/pages/StudentDashboardPage'
 import { SearchJobsPage } from './features/student/pages/SearchJobsPage'
 import { StudentApplicationsPage } from './features/student/pages/StudentApplicationsPage'
+import { StudentPayoutsPage } from './features/student/pages/StudentPayoutsPage'
+import { StudentPayoutAccountPage } from './features/student/pages/StudentPayoutAccountPage'
 import { EmployerLayout } from './features/employer/pages/EmployerLayout'
 import { EmployerProfilePage } from './features/employer/pages/EmployerProfilePage'
+import { EmployerDashboardPage } from './features/employer/pages/EmployerDashboardPage'
 import { EmployerRosterPage } from './features/employer/pages/EmployerRosterPage'
 import { EmployerSectionPage } from './features/employer/pages/EmployerSectionPage'
 import { PostShiftPage } from './features/employer/pages/PostShiftPage'
@@ -39,11 +43,14 @@ export default function App() {
         <Route path="/forgot-password/reset" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth />}>
         <Route path="/studentProfile" element={<StudentProfilePage />} />
+        <Route path="/student/dashboard" element={<StudentDashboardPage />} />
         <Route path="/student/jobs" element={<SearchJobsPage />} />
         <Route path="/student/applications" element={<StudentApplicationsPage />} />
+        <Route path="/student/payouts" element={<StudentPayoutsPage />} />
+        <Route path="/student/payout-account" element={<StudentPayoutAccountPage />} />
         <Route element={<EmployerLayout />}>
           <Route path="/employerProfile" element={<EmployerProfilePage />} />
-          <Route path="/employer/dashboard" element={<EmployerSectionPage title="Dashboard" />} />
+          <Route path="/employer/dashboard" element={<EmployerDashboardPage />} />
           <Route path="/employer/post-shift" element={<PostShiftPage />} />
           <Route path="/employer/shifts" element={<EmployerShiftListPage />} />
           <Route path="/employer/shifts/:shiftId/edit" element={<EditShiftPage />} />

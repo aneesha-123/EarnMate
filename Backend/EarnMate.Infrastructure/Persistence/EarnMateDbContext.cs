@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Domain.Entities.Employer;
 using EarnMate.Domain.Entities.Notification;
+using EarnMate.Domain.Entities.Payment;
 using EarnMate.Domain.Entities.Shift;
 using EarnMate.Domain.Entities.Student;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,12 @@ namespace EarnMate.Infrastructure.Persistence
         public DbSet<ShiftCheckInCode> ShiftCheckInCodes => Set<ShiftCheckInCode>();
         public DbSet<ShiftAttendance> ShiftAttendances => Set<ShiftAttendance>();
         public DbSet<Notification> Notifications => Set<Notification>();
+        public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+        public DbSet<StudentPaymentAccount> StudentPaymentAccounts => Set<StudentPaymentAccount>();
+        public DbSet<Transfer> Transfers => Set<Transfer>();
+        public DbSet<Refund> Refunds => Set<Refund>();
+        public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

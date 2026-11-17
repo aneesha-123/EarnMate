@@ -9,11 +9,18 @@ import {
 } from '../../../services/candidateService'
 import {
   correctCheckout,
+  createEmployerTransfer,
   getWeeklyRoster,
   scanStudentQr,
   type EmployerRosterStudent,
 } from '../../../services/rosterService'
 import { formatShiftWhen as formatShiftWhenWall } from '../../../utils/shiftSchedule'
+import {
+  createEmployerPayoutIdempotencyKey,
+  formatRosterPayAmount,
+  isPaidTransferStatus,
+} from '../employerPayoutUi'
+import axios from 'axios'
 
 const StudentQrScanner = lazy(() => import('../components/StudentQrScanner'))
 
@@ -118,6 +125,12 @@ export function EmployerRosterPage() {
   const [scanError, setScanError] = useState('')
   const [expandedShiftIds, setExpandedShiftIds] = useState<number[]>([])
   const [expandedInitialized, setExpandedInitialized] = useState(false)
+  const [payConfirm, setPayConfirm] = useState<{
+    student: EmployerRosterStudent
+    shiftTitle: string
+  } | null>(null)
+  const [payNotice, setPayNotice] = useState('')
+  const [payError, setPayError] = useState('')
 
   const weekKey = toIsoDate(weekStart)
   const rosterQuery = useQuery({
@@ -191,6 +204,48 @@ export function EmployerRosterPage() {
     onError: (error) => {
       setScanNotice('')
       setScanError(readApiError(error) || 'Check-out could not be approved.')
+    },
+  })
+
+  const payStudent = useMutation({
+    mutationFn: async (student: EmployerRosterStudent) => {
+      if (student.paymentId == null) {
+        throw new Error('No allocated payment for this student.')
+      }
+      const key = createEmployerPayoutIdempotencyKey(student.paymentId)
+      return createEmployerTransfer(student.paymentId, key)
+    },
+    onSuccess: (response) => {
+      setPayError('')
+      const status = response.transfer.transferStatus
+      const paid = isPaidTransferStatus(status)
+      setPayNotice(
+        paid
+          ? `Transfer succeeded for ${formatRosterPayAmount(response.transfer.amount, response.transfer.currency)}. Settlement remains separate.`
+          : `${response.message} Status: ${status}. Settlement: ${response.transfer.settlementStatus}.`,
+      )
+      setPayConfirm(null)
+      return queryClient.invalidateQueries({ queryKey: ['employer-roster'] })
+    },
+    onError: (error) => {
+      setPayNotice('')
+      let message = readApiError(error) || 'Payout could not be started.'
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status
+        if (status === 503) {
+          message =
+            readApiError(error) ||
+            'Transfers are currently unavailable (feature disabled or provider not configured).'
+        } else if (status === 409) {
+          message = readApiError(error) || 'Transfer conflict. Refresh and try again.'
+        } else if (status === 403 || status === 401) {
+          message = readApiError(error) || 'You are not authorized for this payout.'
+        } else if (status === 404) {
+          message = readApiError(error) || 'Payment was not found for this employer.'
+        }
+      }
+      setPayError(message)
+      setPayConfirm(null)
     },
   })
 
@@ -361,6 +416,12 @@ export function EmployerRosterPage() {
       {scanError && (
         <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">{scanError}</p>
       )}
+      {payNotice && (
+        <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{payNotice}</p>
+      )}
+      {payError && (
+        <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">{payError}</p>
+      )}
 
       {scannerOpen && (
         <ScannerErrorBoundary key={scannerKey} onClose={closeScanner}>
@@ -459,6 +520,7 @@ export function EmployerRosterPage() {
                                 <th className="px-4 py-3">Check-out</th>
                                 <th className="px-4 py-3">Working Hours</th>
                                 <th className="px-4 py-3">Status</th>
+                                <th className="px-4 py-3">Pay Amount</th>
                                 <th className="px-4 py-3">Action</th>
                               </tr>
                             </thead>
@@ -489,6 +551,20 @@ export function EmployerRosterPage() {
                                     >
                                       {student.attendanceStatus}
                                     </span>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <PayAmountCell
+                                      student={student}
+                                      paying={
+                                        payStudent.isPending &&
+                                        payConfirm?.student.applicationId === student.applicationId
+                                      }
+                                      onPay={() => {
+                                        setPayError('')
+                                        setPayNotice('')
+                                        setPayConfirm({ student, shiftTitle: shift.title })
+                                      }}
+                                    />
                                   </td>
                                   <td className="px-4 py-3">
                                     <StudentActions
@@ -555,6 +631,26 @@ export function EmployerRosterPage() {
                                   </dt>
                                   <dd className="mt-0.5 font-semibold text-slate-700">
                                     {student.workedHoursLabel ?? '—'}
+                                  </dd>
+                                </div>
+                                <div className="col-span-2">
+                                  <dt className="font-bold uppercase tracking-wide text-slate-400">
+                                    Pay Amount
+                                  </dt>
+                                  <dd className="mt-1">
+                                    <PayAmountCell
+                                      student={student}
+                                      paying={
+                                        payStudent.isPending &&
+                                        payConfirm?.student.applicationId === student.applicationId
+                                      }
+                                      onPay={() => {
+                                        setPayError('')
+                                        setPayNotice('')
+                                        setPayConfirm({ student, shiftTitle: shift.title })
+                                      }}
+                                      stacked
+                                    />
                                   </dd>
                                 </div>
                               </dl>
@@ -634,7 +730,97 @@ export function EmployerRosterPage() {
           })}
         </div>
       </section>
+
+      {payConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 px-4">
+          <div className="w-full max-w-md rounded-3xl border border-brand-100 bg-white p-5 shadow-xl">
+            <h2 className="text-lg font-extrabold text-slate-900">Confirm student payout</h2>
+            <p className="mt-2 text-sm font-medium text-slate-600">
+              This starts a transfer request. Status is confirmed by the server — this dialog will not
+              mark the student as paid by itself.
+            </p>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold text-slate-500">Student</dt>
+                <dd className="font-bold text-slate-900">{payConfirm.student.fullName}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold text-slate-500">Shift</dt>
+                <dd className="font-bold text-slate-900">{payConfirm.shiftTitle}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold text-slate-500">Amount</dt>
+                <dd className="font-extrabold text-brand-700">
+                  {formatRosterPayAmount(
+                    payConfirm.student.payableAmount,
+                    payConfirm.student.currency,
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {!payConfirm.student.transfersFeatureEnabled && (
+              <p className="mt-3 text-xs font-semibold text-amber-800">
+                Transfers are currently unavailable on the server. The request will be rejected until
+                Transfers:Enabled is configured.
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={payStudent.isPending}
+                onClick={() => setPayConfirm(null)}
+                className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={payStudent.isPending || !payConfirm.student.payButtonEnabled}
+                onClick={() => payStudent.mutate(payConfirm.student)}
+                className="cursor-pointer rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {payStudent.isPending ? 'Submitting…' : 'Confirm transfer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
+  )
+}
+
+function PayAmountCell({
+  student,
+  onPay,
+  paying,
+  stacked = false,
+}: {
+  student: EmployerRosterStudent
+  onPay: () => void
+  paying: boolean
+  stacked?: boolean
+}) {
+  return (
+    <div className={stacked ? 'space-y-2' : 'min-w-[9rem] space-y-1'}>
+      <p className="font-extrabold text-slate-900">
+        {formatRosterPayAmount(student.payableAmount, student.currency)}
+      </p>
+      <p className="text-[11px] font-semibold text-slate-500">{student.payoutStatusLabel}</p>
+      {student.latestSettlementStatus && student.latestTransferStatus === 'Succeeded' && (
+        <p className="text-[10px] font-medium text-slate-400">
+          Settlement: {student.latestSettlementStatus}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={!student.payButtonEnabled || paying}
+        title={student.payDisabledReason ?? undefined}
+        onClick={onPay}
+        className={`${stacked ? 'w-full' : ''} cursor-pointer rounded-xl border border-brand-600 bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400`}
+      >
+        {paying ? 'Paying…' : 'Pay'}
+      </button>
+    </div>
   )
 }
 

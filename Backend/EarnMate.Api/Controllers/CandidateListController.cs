@@ -165,16 +165,46 @@ public class CandidateListController : ControllerBase
             );
         }
 
-        if (result.Updated == 3)
+        if (result.IsConflict)
         {
-            return BadRequest(ApiResponse<object>.Fail("This shift already has enough students."));
+            var message =
+                result.Error
+                ?? result.Updated switch
+                {
+                    3 => "This shift already has enough students.",
+                    5 => "No available funded payment slot for this shift.",
+                    6 => "This application is already hired.",
+                    7 => "This student is already hired for this shift.",
+                    8 => "The application or payment slot was modified by another request. Refresh and try again.",
+                    _ => "Hiring conflicts with current shift or payment state.",
+                };
+            return Conflict(
+                new ApiResponse<object>
+                {
+                    Success = false,
+                    Message = message,
+                    Data = new
+                    {
+                        id,
+                        shiftId = result.ShiftId,
+                        paymentId = result.PaymentId,
+                        slotNumber = result.SlotNumber,
+                    },
+                    Errors = new List<string> { message },
+                }
+            );
         }
 
         return Ok(
             ApiResponse<object>.Ok(
                 new
                 {
-                    id,
+                    id = result.ApplicationId ?? id,
+                    applicationId = result.ApplicationId ?? id,
+                    studentUserId = result.StudentUserId,
+                    shiftId = result.ShiftId,
+                    paymentId = result.PaymentId,
+                    slotNumber = result.SlotNumber,
                     status = "hired",
                     escrowAmount = result.EscrowAmount,
                 },

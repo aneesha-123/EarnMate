@@ -1,7 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { readApiError } from '../../../services/authService'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { paymentKeys } from '../paymentKeys'
+import {
+  isApiConflictError,
+  readApiError,
+  readPublishConflictSlots,
+} from '../../../services/authService'
+import {
+  areAllRequiredSlotsFunded,
+  getPaymentsByShift,
+} from '../../../services/paymentService'
 import { getHourlyRates, getShift, getShiftRoles, getSkills, publishShift, updateShift } from '../../../services/shiftService'
 import {
   customWindow,
@@ -11,6 +20,7 @@ import {
   todayInputValue,
   toLocalIso,
 } from '../../../utils/shiftSchedule'
+import { DraftShiftPaymentsPanel } from '../components/DraftShiftPaymentsPanel'
 
 const roleIcons = ['☕', '🧾', '👨‍🍳', '⚡', '📦']
 
@@ -78,11 +88,17 @@ export function EditShiftPage() {
   const { shiftId: shiftIdParam } = useParams()
   const shiftId = Number(shiftIdParam)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const validId = Number.isInteger(shiftId) && shiftId > 0
 
   const shiftQuery = useQuery({
     queryKey: ['employer-shift', shiftId],
     queryFn: () => getShift(shiftId),
+    enabled: validId,
+  })
+  const paymentsQuery = useQuery({
+    queryKey: paymentKeys.byShift(shiftId),
+    queryFn: () => getPaymentsByShift(shiftId),
     enabled: validId,
   })
   const rolesQuery = useQuery({ queryKey: ['shift-roles'], queryFn: getShiftRoles })
@@ -179,6 +195,13 @@ export function EditShiftPage() {
   const loading = validId && !ready && !loadError
 
   const editable = status !== 'Published'
+  const savedStudentsNeeded = shift?.studentsNeeded ?? students
+  const allSlotsFunded = areAllRequiredSlotsFunded(
+    savedStudentsNeeded,
+    paymentsQuery.data ?? [],
+  )
+  const publishReady =
+    canPublish && allSlotsFunded && students === savedStudentsNeeded && status === 'Draft'
 
   function showNotice(text: string, tone: Notice['tone']) {
     setNotice({ text, tone, id: Date.now() })
@@ -217,24 +240,49 @@ export function EditShiftPage() {
       setSavedWindow({ startsAt: timing.startsAt, endsAt: timing.endsAt })
       setPresetTouched(false)
       setCanPublish(status !== 'Published')
-      showNotice('Shift updated.', 'success')
+      await queryClient.invalidateQueries({ queryKey: ['employer-shift', shiftId] })
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(shiftId) })
+      showNotice(
+        'Shift updated. Eligible unpaid payment amounts were refreshed from the server when pricing changed. Funded amounts are never changed.',
+        'success',
+      )
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : readApiError(error), 'error')
+      // Prefer API body message (incl. 409 capacity/reprice conflicts). Do not reset form state.
+      const message = readApiError(error)
+      showNotice(
+        isApiConflictError(error)
+          ? message
+          : message || 'Shift could not be updated.',
+        'error',
+      )
     } finally {
       setUpdating(false)
     }
   }
 
   async function onPublish() {
-    if (!canPublish) return
+    if (!publishReady) return
     setPublishing(true)
     try {
       await publishShift(shiftId)
       setStatus('Published')
       setCanPublish(false)
+      await queryClient.invalidateQueries({ queryKey: ['employer-shift', shiftId] })
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(shiftId) })
+      await queryClient.invalidateQueries({ queryKey: ['employer-shifts'] })
       showNotice('Shift published.', 'success')
     } catch (error) {
-      showNotice(readApiError(error), 'error')
+      // Never mark Published on failure — backend is the source of truth.
+      const slots = readPublishConflictSlots(error)
+      const message = readApiError(error)
+      showNotice(
+        isApiConflictError(error) && slots.length > 0
+          ? `${message} Unfunded slots: ${slots.join(', ')}.`
+          : message,
+        'error',
+      )
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(shiftId) })
+      await queryClient.invalidateQueries({ queryKey: ['employer-shift', shiftId] })
     } finally {
       setPublishing(false)
     }
@@ -497,6 +545,24 @@ export function EditShiftPage() {
               </Section>
             </fieldset>
 
+            {shift && (
+              <div className="mt-5">
+                <DraftShiftPaymentsPanel
+                  shiftId={shift.id}
+                  studentsNeeded={shift.studentsNeeded}
+                  isDraft={status === 'Draft'}
+                  onNotice={showNotice}
+                />
+                {editable && students !== shift.studentsNeeded && (
+                  <p className="mt-2 text-xs font-semibold text-amber-700">
+                    Students Needed in the form ({students}) differs from the saved shift (
+                    {shift.studentsNeeded}). Update the shift to sync slot capacity before creating
+                    payments for new slots.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="mt-5 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -509,8 +575,17 @@ export function EditShiftPage() {
                 <button
                   type="button"
                   onClick={onPublish}
-                  disabled={!editable || !canPublish || publishing || updating}
+                  disabled={!editable || !publishReady || publishing || updating}
                   className="cursor-pointer rounded-xl border border-brand-600 bg-white px-5 py-3 text-sm font-extrabold text-brand-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+                  title={
+                    !allSlotsFunded
+                      ? 'Every student slot must have a funded payment before publish.'
+                      : students !== savedStudentsNeeded
+                        ? 'Update the shift to sync Students Needed before publish.'
+                        : !canPublish
+                          ? 'Update the draft successfully before publish.'
+                          : undefined
+                  }
                 >
                   {publishing ? 'Publishing…' : 'Publish'}
                 </button>

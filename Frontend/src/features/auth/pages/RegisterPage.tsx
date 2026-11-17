@@ -7,7 +7,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { register, readApiError, getColleges, getCourses, getSemesters, getBusinessCategories, getHubs } from '../../../services/authService'
 import { validateRegister, type FieldError } from '../validation'
 import studentsHero from '../../../assets/students-hero-shaped.png'
-  type Role = 'student' | 'employer'
 
 export function RegisterPage() {
     const [role, setRole] = useState<'student' | 'employer'>('student')

@@ -13,7 +13,7 @@ type AppHeaderProps = {
   ownerName?: string
 }
 
-const studentNav = ['Search jobs', 'Dashboard', 'My Applications']
+const studentNav = ['Search jobs', 'Dashboard', 'My Applications', 'Payouts']
 const employerNav = [
   { label: 'Dashboard', to: '/employer/dashboard' },
   { label: 'Post a Shift', to: '/employer/post-shift' },
@@ -43,14 +43,55 @@ export function AppHeader({
   function accountMenu() {
     if (!menuOpen) return null
     return (
-      <div className="absolute right-0 mt-2 w-40 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+      <div className="absolute right-0 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
         <NavLink
           to={profilePath}
           onClick={() => setMenuOpen(false)}
-          className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-sans text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className={({ isActive }) =>
+            `block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-sans text-sm font-medium hover:bg-slate-50 ${
+              isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-700'
+            }`
+          }
         >
           Profile
         </NavLink>
+        {variant === 'student' && (
+          <>
+            <NavLink
+              to="/student/payout-account"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left font-sans text-sm font-medium hover:bg-slate-50 ${
+                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-700'
+                }`
+              }
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="h-4 w-4 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <path d="M2 10h20" />
+              </svg>
+              Payout Account
+            </NavLink>
+            <NavLink
+              to="/student/payouts"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) =>
+                `block w-full cursor-pointer rounded-lg px-3 py-2 text-left font-sans text-sm font-medium hover:bg-slate-50 ${
+                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-700'
+                }`
+              }
+            >
+              Payouts
+            </NavLink>
+          </>
+        )}
         <button
           type="button"
           onClick={logout}
@@ -149,11 +190,21 @@ export function AppHeader({
         </div>
 
         <nav className="ml-auto hidden items-center gap-5 font-sans text-sm font-medium text-slate-500 lg:flex">
-          {studentNav.map((item) =>
-            item === 'Search jobs' || item === 'My Applications' ? (
+          {studentNav.map((item) => {
+            const to =
+              item === 'Search jobs'
+                ? '/student/jobs'
+                : item === 'Dashboard'
+                  ? '/student/dashboard'
+                  : item === 'My Applications'
+                    ? '/student/applications'
+                    : item === 'Payouts'
+                      ? '/student/payouts'
+                      : null
+            return to ? (
               <NavLink
                 key={item}
-                to={item === 'Search jobs' ? '/student/jobs' : '/student/applications'}
+                to={to}
                 className={({ isActive }) =>
                   `cursor-pointer ${isActive ? 'text-brand-600' : 'hover:text-slate-700'}`
                 }
@@ -162,8 +213,8 @@ export function AppHeader({
               </NavLink>
             ) : (
               <span key={item}>{item}</span>
-            ),
-          )}
+            )
+          })}
         </nav>
 
         <div className="flex items-center gap-2 lg:ml-2">

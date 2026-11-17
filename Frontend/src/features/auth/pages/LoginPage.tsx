@@ -27,11 +27,11 @@ export function LoginPage() {
       if (data.refreshToken) localStorage.setItem('earnmate_refresh_token', data.refreshToken)
 
       if (data.role === 'Student') {
-        navigate('/studentProfile')
+        navigate('/student/dashboard')
         return
       }
       if (data.role === 'Employer') {
-        navigate('/employerProfile')
+        navigate('/employer/dashboard')
         return
       }
       setMessage(`Logged in. User id ${data.userId}`)

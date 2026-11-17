@@ -20,6 +20,16 @@ public interface IShiftRepository : IRepository<Shift>
         int employerUserId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Loads the employer-owned shift under UPDLOCK, ROWLOCK for publish/funding gates.
+    /// Must run inside an ambient database transaction.
+    /// </summary>
+    Task<Shift?> FindForEmployerForUpdateAsync(
+        int shiftId,
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    );
     Task<int> GetHourlyRateAmountAsync(int rateId, CancellationToken cancellationToken = default);
     Task<ShiftResponse?> GetForEmployerAsync(
         int shiftId,

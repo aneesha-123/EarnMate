@@ -1,8 +1,11 @@
+using System.Data;
+using System.Data.Common;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Domain.Entities.Shift;
 using EarnMate.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EarnMate.Infrastructure.Repositories;
 
@@ -154,29 +157,170 @@ public class CandidateListRepository : ICandidateListRepository
         return rows.FirstOrDefault()?.Updated ?? 0;
     }
 
-    public async Task<CandidateHireResult> HireAsync(
+    public async Task<HireLockContext?> GetHireLockContextAsync(
         int employerUserId,
         int applicationId,
         CancellationToken cancellationToken = default
     )
     {
-        var rows = await _db.Set<CandidateHireRow>()
-            .FromSqlInterpolated(
-                $"""
-                EXEC dbo.CandidateHire
-                    @EmployerUserId = {employerUserId},
-                    @ApplicationId = {applicationId}
-                """
-            )
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        var row = rows.FirstOrDefault();
-        return new CandidateHireResult
+        await _db.Database.OpenConnectionAsync(cancellationToken);
+        try
         {
-            Updated = row?.Updated ?? 0,
-            EscrowAmount = row?.EscrowAmount,
-        };
+            var connection = _db.Database.GetDbConnection();
+            await using var command = CreateCommand(
+                connection,
+                """
+                SELECT
+                    a.Id,
+                    a.ShiftId,
+                    a.StudentUserId,
+                    a.Status,
+                    a.AcceptedAt,
+                    s.StudentsNeeded,
+                    s.Status,
+                    s.StartsAt,
+                    s.EndsAt,
+                    rate.Amount
+                FROM dbo.ShiftApplication AS a WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+                INNER JOIN dbo.Shift AS s WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+                    ON s.Id = a.ShiftId
+                   AND s.EmployerUserId = @employerUserId
+                INNER JOIN dbo.HourlyRates AS rate
+                    ON rate.Id = s.HourlyRateId
+                WHERE a.Id = @applicationId;
+                """
+            );
+            AddParameter(command, "@employerUserId", employerUserId);
+            AddParameter(command, "@applicationId", applicationId);
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+            {
+                return null;
+            }
+
+            return new HireLockContext
+            {
+                ApplicationId = reader.GetInt32(0),
+                ShiftId = reader.GetInt32(1),
+                StudentUserId = reader.GetInt32(2),
+                ApplicationStatus = reader.GetByte(3),
+                AcceptedAt = reader.IsDBNull(4)
+                    ? null
+                    : DateTime.SpecifyKind(reader.GetDateTime(4), DateTimeKind.Utc),
+                StudentsNeeded = reader.GetInt32(5),
+                ShiftStatus = reader.GetInt32(6),
+                StartsAt = DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
+                EndsAt = DateTime.SpecifyKind(reader.GetDateTime(8), DateTimeKind.Utc),
+                HourlyRateAmount = reader.GetInt32(9),
+            };
+        }
+        finally
+        {
+            await _db.Database.CloseConnectionAsync();
+        }
+    }
+
+    public async Task<int> CountHiredApplicationsForShiftAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await _db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var connection = _db.Database.GetDbConnection();
+            await using var command = CreateCommand(
+                connection,
+                """
+                SELECT COUNT(*)
+                FROM dbo.ShiftApplication WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+                WHERE ShiftId = @shiftId
+                  AND Status = 4;
+                """
+            );
+            AddParameter(command, "@shiftId", shiftId);
+            var scalar = await command.ExecuteScalarAsync(cancellationToken);
+            return Convert.ToInt32(scalar);
+        }
+        finally
+        {
+            await _db.Database.CloseConnectionAsync();
+        }
+    }
+
+    public async Task<bool> IsStudentHiredOnShiftAsync(
+        int shiftId,
+        int studentUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await _db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var connection = _db.Database.GetDbConnection();
+            await using var command = CreateCommand(
+                connection,
+                """
+                SELECT CASE WHEN EXISTS (
+                    SELECT 1
+                    FROM dbo.ShiftApplication WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+                    WHERE ShiftId = @shiftId
+                      AND StudentUserId = @studentUserId
+                      AND Status = 4
+                ) THEN 1 ELSE 0 END;
+                """
+            );
+            AddParameter(command, "@shiftId", shiftId);
+            AddParameter(command, "@studentUserId", studentUserId);
+            var scalar = await command.ExecuteScalarAsync(cancellationToken);
+            return Convert.ToInt32(scalar) == 1;
+        }
+        finally
+        {
+            await _db.Database.CloseConnectionAsync();
+        }
+    }
+
+    public async Task<bool> TryMarkApplicationHiredAsync(
+        int applicationId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rows = await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE dbo.ShiftApplication
+            SET Status = 4,
+                HiredAt = SYSUTCDATETIME()
+            WHERE Id = {applicationId}
+              AND Status = 6
+              AND AcceptedAt IS NOT NULL;
+            """,
+            cancellationToken
+        );
+        return rows == 1;
+    }
+
+    private DbCommand CreateCommand(DbConnection connection, string sql)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.CommandType = CommandType.Text;
+        var currentTransaction = _db.Database.CurrentTransaction;
+        if (currentTransaction is not null)
+        {
+            command.Transaction = currentTransaction.GetDbTransaction();
+        }
+
+        return command;
+    }
+
+    private static void AddParameter(DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 
     public async Task<int> DeclineAsync(

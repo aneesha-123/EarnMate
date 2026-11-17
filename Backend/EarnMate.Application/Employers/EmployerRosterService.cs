@@ -2,6 +2,8 @@ using EarnMate.Application.Auth;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Notifications;
+using EarnMate.Application.Payments;
+using EarnMate.Domain.Entities.Payment;
 using Microsoft.Extensions.Logging;
 
 namespace EarnMate.Application.Employers;
@@ -12,16 +14,25 @@ public class EmployerRosterService : IEmployerRosterService
     private static readonly TimeSpan LateCheckInGrace = TimeSpan.FromMinutes(60);
 
     private readonly IEmployerRosterRepository _roster;
+    private readonly IPaymentRepository _payments;
+    private readonly ITransferRepository _transfers;
+    private readonly ITransferService _transferService;
     private readonly INotificationDeliveryService _notifications;
     private readonly ILogger<EmployerRosterService> _logger;
 
     public EmployerRosterService(
         IEmployerRosterRepository roster,
+        IPaymentRepository payments,
+        ITransferRepository transfers,
+        ITransferService transferService,
         INotificationDeliveryService notifications,
         ILogger<EmployerRosterService> logger
     )
     {
         _roster = roster;
+        _payments = payments;
+        _transfers = transfers;
+        _transferService = transferService;
         _notifications = notifications;
         _logger = logger;
     }
@@ -37,58 +48,154 @@ public class EmployerRosterService : IEmployerRosterService
         var rows = await _roster.ListHiredForWeekAsync(employerUserId, start, end, cancellationToken);
         var now = ShopLocalNow();
 
-        var shifts = rows
+        var shiftGroups = rows
             .GroupBy(row => row.ShiftId)
             .OrderBy(group => group.First().StartsAt)
-            .Select(group =>
+            .ToList();
+
+        var shifts = new List<EmployerRosterShift>(shiftGroups.Count);
+        foreach (var group in shiftGroups)
+        {
+            var first = group.First();
+            var payments = await _payments.ListByShiftIdAsync(first.ShiftId, cancellationToken);
+            var students = new List<EmployerRosterStudent>();
+            foreach (var row in group.OrderBy(r => r.FullName))
             {
-                var first = group.First();
-                return new EmployerRosterShift
+                var workedMinutes = WorkedMinutes(row.CheckedInAt, row.CheckedOutAt);
+                var student = new EmployerRosterStudent
+                {
+                    ApplicationId = row.ApplicationId,
+                    StudentUserId = row.StudentUserId,
+                    FullName = row.FullName,
+                    ProfileImageUrl = null,
+                    ShiftTitle = string.IsNullOrWhiteSpace(row.ShiftTitle)
+                        ? "Shift"
+                        : row.ShiftTitle,
+                    ShiftDate = row.StartsAt,
+                    CheckedInAt = row.CheckedInAt,
+                    CheckedOutAt = row.CheckedOutAt,
+                    WorkedMinutes = workedMinutes,
+                    WorkedHoursLabel = FormatWorkedHours(workedMinutes),
+                    AttendanceStatus = AttendanceLabel(row.CheckedInAt, row.CheckedOutAt),
+                    NeedsCheckoutCorrection = NeedsCheckoutCorrection(
+                        row.CheckedInAt,
+                        row.CheckedOutAt,
+                        row.EndsAt,
+                        now
+                    ),
+                    HasQr = row.HasQr,
+                };
+
+                students.Add(
+                    await EnrichPayoutAsync(employerUserId, student, payments, cancellationToken)
+                );
+            }
+
+            shifts.Add(
+                new EmployerRosterShift
                 {
                     ShiftId = first.ShiftId,
                     Title = string.IsNullOrWhiteSpace(first.ShiftTitle) ? "Shift" : first.ShiftTitle,
                     StartsAt = first.StartsAt,
                     EndsAt = first.EndsAt,
                     StudentsNeeded = first.StudentsNeeded,
-                    Students = group
-                        .OrderBy(row => row.FullName)
-                        .Select(row =>
-                        {
-                            var workedMinutes = WorkedMinutes(row.CheckedInAt, row.CheckedOutAt);
-                            return new EmployerRosterStudent
-                            {
-                                ApplicationId = row.ApplicationId,
-                                StudentUserId = row.StudentUserId,
-                                FullName = row.FullName,
-                                ProfileImageUrl = null,
-                                ShiftTitle = string.IsNullOrWhiteSpace(row.ShiftTitle)
-                                    ? "Shift"
-                                    : row.ShiftTitle,
-                                ShiftDate = row.StartsAt,
-                                CheckedInAt = row.CheckedInAt,
-                                CheckedOutAt = row.CheckedOutAt,
-                                WorkedMinutes = workedMinutes,
-                                WorkedHoursLabel = FormatWorkedHours(workedMinutes),
-                                AttendanceStatus = AttendanceLabel(row.CheckedInAt, row.CheckedOutAt),
-                                NeedsCheckoutCorrection = NeedsCheckoutCorrection(
-                                    row.CheckedInAt,
-                                    row.CheckedOutAt,
-                                    row.EndsAt,
-                                    now
-                                ),
-                                HasQr = row.HasQr,
-                            };
-                        })
-                        .ToList(),
-                };
-            })
-            .ToList();
+                    Students = students,
+                }
+            );
+        }
 
         return new EmployerRosterResult
         {
             WeekStart = start,
             WeekEnd = end,
             Shifts = shifts,
+        };
+    }
+
+    private async Task<EmployerRosterStudent> EnrichPayoutAsync(
+        int employerUserId,
+        EmployerRosterStudent student,
+        IReadOnlyList<Payment> shiftPayments,
+        CancellationToken cancellationToken
+    )
+    {
+        var payment = shiftPayments.FirstOrDefault(p =>
+            p.ApplicationId == student.ApplicationId
+            && p.StudentUserId == student.StudentUserId
+        );
+
+        if (payment is null)
+        {
+            return new EmployerRosterStudent
+            {
+                ApplicationId = student.ApplicationId,
+                StudentUserId = student.StudentUserId,
+                FullName = student.FullName,
+                ProfileImageUrl = student.ProfileImageUrl,
+                ShiftTitle = student.ShiftTitle,
+                ShiftDate = student.ShiftDate,
+                CheckedInAt = student.CheckedInAt,
+                CheckedOutAt = student.CheckedOutAt,
+                WorkedMinutes = student.WorkedMinutes,
+                WorkedHoursLabel = student.WorkedHoursLabel,
+                AttendanceStatus = student.AttendanceStatus,
+                NeedsCheckoutCorrection = student.NeedsCheckoutCorrection,
+                HasQr = student.HasQr,
+                PaymentId = null,
+                PayableAmount = null,
+                Currency = "INR",
+                PayoutStatusLabel = EmployerPayoutStatusMapper.NoPayment,
+                PayButtonEnabled = false,
+                PayDisabledReason = EmployerPayoutStatusMapper.NoPayment,
+                TransfersFeatureEnabled = false,
+            };
+        }
+
+        var eligibility = await _transferService.CheckEligibilityAsync(
+            payment.Id,
+            actingStudentUserId: null,
+            actingEmployerUserId: employerUserId,
+            isAdmin: false,
+            cancellationToken
+        );
+
+        var transfers = await _transfers.ListByPaymentIdAsync(payment.Id, cancellationToken);
+        var latest = transfers.OrderByDescending(t => t.Id).FirstOrDefault();
+        var (label, enabled, reason) = EmployerPayoutStatusMapper.Map(
+            eligibility.TransfersFeatureEnabled,
+            eligibility.IsEligible,
+            eligibility.RemainingPayoutAmount,
+            eligibility.BlockingReasons,
+            latest?.TransferStatus
+        );
+
+        return new EmployerRosterStudent
+        {
+            ApplicationId = student.ApplicationId,
+            StudentUserId = student.StudentUserId,
+            FullName = student.FullName,
+            ProfileImageUrl = student.ProfileImageUrl,
+            ShiftTitle = student.ShiftTitle,
+            ShiftDate = student.ShiftDate,
+            CheckedInAt = student.CheckedInAt,
+            CheckedOutAt = student.CheckedOutAt,
+            WorkedMinutes = student.WorkedMinutes,
+            WorkedHoursLabel = student.WorkedHoursLabel,
+            AttendanceStatus = student.AttendanceStatus,
+            NeedsCheckoutCorrection = student.NeedsCheckoutCorrection,
+            HasQr = student.HasQr,
+            PaymentId = payment.Id,
+            PayableAmount = eligibility.RemainingPayoutAmount,
+            Currency = string.IsNullOrWhiteSpace(eligibility.Currency)
+                ? payment.Currency
+                : eligibility.Currency,
+            PayoutStatusLabel = label,
+            PayButtonEnabled = enabled,
+            PayDisabledReason = reason,
+            TransfersFeatureEnabled = eligibility.TransfersFeatureEnabled,
+            LatestTransferStatus = latest?.TransferStatus.ToString(),
+            LatestSettlementStatus = latest?.SettlementStatus.ToString(),
+            LatestTransferId = latest?.Id,
         };
     }
 

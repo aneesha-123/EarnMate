@@ -75,7 +75,7 @@ export function validateRegister(email:string,
 
 export function validateLogin(
     email:string,
-    password:string
+    _password:string
 ):FieldError
 {
     const errors : FieldError = {}

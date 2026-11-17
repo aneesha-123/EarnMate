@@ -60,6 +60,23 @@ public class ShiftRepository : Repository<Shift>, IShiftRepository
         );
     }
 
+    public Task<Shift?> FindForEmployerForUpdateAsync(
+        int shiftId,
+        int employerUserId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return Db
+            .Shifts.FromSqlInterpolated(
+                $"""
+                SELECT *
+                FROM dbo.Shift WITH (UPDLOCK, ROWLOCK)
+                WHERE Id = {shiftId} AND EmployerUserId = {employerUserId}
+                """
+            )
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<int> GetHourlyRateAmountAsync(
         int rateId,
         CancellationToken cancellationToken = default

@@ -29,8 +29,30 @@ public interface ICandidateListRepository
         CancellationToken cancellationToken = default
     );
 
-    Task<CandidateHireResult> HireAsync(
+    /// <summary>
+    /// Loads application + shift under UPDLOCK, HOLDLOCK for hire. Must run in a transaction.
+    /// </summary>
+    Task<HireLockContext?> GetHireLockContextAsync(
         int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<int> CountHiredApplicationsForShiftAsync(
+        int shiftId,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<bool> IsStudentHiredOnShiftAsync(
+        int shiftId,
+        int studentUserId,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Sets Status=4 and HiredAt when still offered (6) with AcceptedAt. Returns false if 0 rows.
+    /// </summary>
+    Task<bool> TryMarkApplicationHiredAsync(
         int applicationId,
         CancellationToken cancellationToken = default
     );

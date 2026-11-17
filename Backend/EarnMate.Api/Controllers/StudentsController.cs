@@ -3,6 +3,7 @@ using System.Text.Json;
 using Asp.Versioning;
 using EarnMate.Application.Models;
 using EarnMate.Application.Models.DTO;
+using EarnMate.Application.Payments;
 using EarnMate.Application.Students;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -21,16 +22,22 @@ public class StudentsController : ControllerBase
 
     private readonly IStudentService _students;
     private readonly IStudentApplicationService _applications;
+    private readonly IStudentPaymentAccountService _paymentAccounts;
+    private readonly ITransferService _transfers;
     private readonly IValidator<UpdateStudentProfileRequest> _updateValidator;
 
     public StudentsController(
         IStudentService students,
         IStudentApplicationService applications,
+        IStudentPaymentAccountService paymentAccounts,
+        ITransferService transfers,
         IValidator<UpdateStudentProfileRequest> updateValidator
     )
     {
         _students = students;
         _applications = applications;
+        _paymentAccounts = paymentAccounts;
+        _transfers = transfers;
         _updateValidator = updateValidator;
     }
 
@@ -269,4 +276,164 @@ public class StudentsController : ControllerBase
             )
         );
     }
+
+    [HttpGet("payment-account")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> GetPaymentAccount(CancellationToken cancellationToken)
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<StudentPaymentAccountResponse>.Fail("Login is required.")
+            );
+        }
+
+        var account = await _paymentAccounts.GetMyAccountAsync(studentUserId, cancellationToken);
+        return Ok(ApiResponse<StudentPaymentAccountResponse>.Ok(account));
+    }
+
+    [HttpPost("payment-account/onboarding")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> RequestPaymentAccountOnboarding(
+        [FromBody] StudentPayoutOnboardingRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<StudentPaymentAccountResponse>.Fail("Login is required.")
+            );
+        }
+
+        var result = await _paymentAccounts.StartOnboardingAsync(
+            studentUserId,
+            request,
+            cancellationToken
+        );
+        return MapOnboardingResult(result);
+    }
+
+    [HttpPost("payment-account/onboarding/retry")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> RetryPaymentAccountOnboarding(
+        [FromBody] StudentPayoutOnboardingRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<StudentPaymentAccountResponse>.Fail("Login is required.")
+            );
+        }
+
+        var result = await _paymentAccounts.RetryOnboardingAsync(
+            studentUserId,
+            request,
+            cancellationToken
+        );
+        return MapOnboardingResult(result);
+    }
+
+    [HttpPost("payment-account/sync")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> SyncPaymentAccount(CancellationToken cancellationToken)
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<StudentPaymentAccountResponse>.Fail("Login is required.")
+            );
+        }
+
+        var result = await _paymentAccounts.SyncMyAccountStatusAsync(
+            studentUserId,
+            cancellationToken
+        );
+        return MapOnboardingResult(result);
+    }
+
+    private IActionResult MapOnboardingResult(StudentPayoutOnboardingResult result)
+    {
+        if (result.Succeeded && result.Data is not null)
+        {
+            return Ok(ApiResponse<StudentPaymentAccountResponse>.Ok(result.Data));
+        }
+
+        if (result.FeatureDisabled)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                ApiResponse<StudentPaymentAccountResponse>.Fail(
+                    result.Error ?? "Provider payout-account onboarding is disabled."
+                )
+            );
+        }
+
+        if (result.ValidationFailed)
+        {
+            return BadRequest(
+                ApiResponse<StudentPaymentAccountResponse>.Fail(
+                    result.Error ?? "Invalid onboarding request.",
+                    result.Errors.ToList()
+                )
+            );
+        }
+
+        if (result.Conflict)
+        {
+            return Conflict(
+                ApiResponse<StudentPaymentAccountResponse>.Fail(
+                    result.Error ?? "Payout account onboarding conflict."
+                )
+            );
+        }
+
+        return BadRequest(
+            ApiResponse<StudentPaymentAccountResponse>.Fail(
+                result.Error ?? "Payout account onboarding failed."
+            )
+        );
+    }
+
+    [HttpGet("transfers")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> ListTransfers(CancellationToken cancellationToken)
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(
+                ApiResponse<IReadOnlyList<TransferResponse>>.Fail("Login is required.")
+            );
+        }
+
+        var transfers = await _transfers.ListForStudentAsync(studentUserId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<TransferResponse>>.Ok(transfers));
+    }
+
+    [HttpGet("transfers/{transferId:int}")]
+    [MapToApiVersion(1.0)]
+    public async Task<IActionResult> GetTransfer(int transferId, CancellationToken cancellationToken)
+    {
+        if (!TryGetStudentUserId(out var studentUserId))
+        {
+            return Unauthorized(ApiResponse<TransferResponse>.Fail("Login is required."));
+        }
+
+        var transfer = await _transfers.GetForStudentAsync(
+            studentUserId,
+            transferId,
+            cancellationToken
+        );
+        if (transfer is null)
+        {
+            return NotFound(ApiResponse<TransferResponse>.Fail("Transfer was not found."));
+        }
+
+        return Ok(ApiResponse<TransferResponse>.Ok(transfer));
+    }
+
+    private bool TryGetStudentUserId(out int studentUserId) =>
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out studentUserId);
 }

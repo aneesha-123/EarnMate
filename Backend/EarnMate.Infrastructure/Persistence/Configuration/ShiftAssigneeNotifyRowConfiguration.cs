@@ -8,6 +8,8 @@ public class ShiftAssigneeNotifyRowConfiguration : IEntityTypeConfiguration<Shif
 {
     public void Configure(EntityTypeBuilder<ShiftAssigneeNotifyRow> builder)
     {
+        // Keyless FromSqlInterpolated projection — not a physical table.
         builder.HasNoKey();
+        builder.ToView(null);
     }
 }

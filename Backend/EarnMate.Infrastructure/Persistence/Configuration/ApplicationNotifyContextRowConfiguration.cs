@@ -9,6 +9,8 @@ public class ApplicationNotifyContextRowConfiguration
 {
     public void Configure(EntityTypeBuilder<ApplicationNotifyContextRow> builder)
     {
+        // Keyless FromSqlInterpolated projection — not a physical table.
         builder.HasNoKey();
+        builder.ToView(null);
     }
 }

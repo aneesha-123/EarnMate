@@ -118,6 +118,15 @@ public class ShiftsController : ControllerBase
             return NotFound(ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift was not found."));
         }
 
+        if (result.Conflict)
+        {
+            return Conflict(
+                ApiResponse<ShiftResponse>.Fail(
+                    result.Error ?? "Shift update conflicts with existing payment records."
+                )
+            );
+        }
+
         if (!result.Succeeded || result.Data is null)
         {
             return BadRequest(
@@ -141,6 +150,24 @@ public class ShiftsController : ControllerBase
         {
             return NotFound(
                 ApiResponse<ShiftResponse>.Fail(result.Error ?? "Shift was not found.")
+            );
+        }
+
+        if (result.Conflict)
+        {
+            var message =
+                result.Error ?? "Cannot publish this shift. All student slots must have funded payments.";
+            return Conflict(
+                new ApiResponse<PublishShiftConflictData>
+                {
+                    Success = false,
+                    Message = message,
+                    Data = new PublishShiftConflictData
+                    {
+                        UnfundedSlots = result.UnfundedSlots ?? Array.Empty<int>(),
+                    },
+                    Errors = new List<string> { message },
+                }
             );
         }
 

@@ -22,6 +22,16 @@ export type EmployerRosterStudent = {
   attendanceStatus: 'Not Arrived' | 'Checked In' | 'Checked Out' | string
   needsCheckoutCorrection: boolean
   hasQr: boolean
+  paymentId: number | null
+  payableAmount: number | null
+  currency: string
+  payoutStatusLabel: string
+  payButtonEnabled: boolean
+  payDisabledReason: string | null
+  transfersFeatureEnabled: boolean
+  latestTransferStatus: string | null
+  latestSettlementStatus: string | null
+  latestTransferId: number | null
 }
 
 export type EmployerRosterShift = {
@@ -111,5 +121,45 @@ export async function correctCheckout(
   return {
     result: response.data.data,
     message: response.data.message || 'Missing check-out approved.',
+  }
+}
+
+export type EmployerTransferResponse = {
+  transferId: number
+  paymentId: number
+  attemptNumber: number
+  amount: number
+  currency: string
+  transferStatus: string
+  settlementStatus: string
+  providerTransferId: string | null
+  failureCode: string | null
+  failureReason: string | null
+  createdAt: string
+  updatedAt: string
+  initiatedAt: string | null
+  settledAt: string | null
+}
+
+export async function createEmployerTransfer(
+  paymentId: number,
+  idempotencyKey: string,
+): Promise<{ transfer: EmployerTransferResponse; message: string }> {
+  const response = await apiClient.post<ApiResponse<EmployerTransferResponse>>(
+    apiRoutes.employer.transfers,
+    { paymentId },
+    { headers: { 'Idempotency-Key': idempotencyKey } },
+  )
+
+  if (!response.data.success || !response.data.data) {
+    throw Object.assign(new Error(response.data.message || 'Payout could not be started.'), {
+      status: response.status,
+      errors: response.data.errors,
+    })
+  }
+
+  return {
+    transfer: response.data.data,
+    message: response.data.message || 'Transfer request accepted.',
   }
 }

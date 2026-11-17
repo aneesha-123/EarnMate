@@ -2,7 +2,6 @@ using EarnMate.Application.Contracts;
 using EarnMate.Domain.Entities.Auth;
 using EarnMate.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using static Org.BouncyCastle.Crypto.Engines.SM2Engine;
 
 namespace EarnMate.Infrastructure.Repositories;
 

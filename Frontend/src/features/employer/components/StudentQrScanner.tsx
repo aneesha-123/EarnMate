@@ -44,33 +44,72 @@ export default function StudentQrScanner({ busy, onScan, onClose }: StudentQrSca
     const start = async () => {
       setCameraError('')
       setStarting(true)
-      const next = new Html5Qrcode(readerId)
-      scanner = next
+
+      const config = { fps: 8, qrbox: { width: 240, height: 240 } }
+
+      const tryStart = async (cameraConfig: string | MediaTrackConstraints) => {
+        const next = new Html5Qrcode(readerId)
+        scanner = next
+        const onDecoded = (decoded: string) => {
+          if (cancelled || handledRef.current || busyRef.current) return
+          const token = decoded.trim()
+          if (!token) return
+          handledRef.current = true
+          void safeStop(next).finally(() => {
+            if (!cancelled) onScanRef.current(token)
+          })
+        }
+        try {
+          await next.start(cameraConfig, config, onDecoded, () => undefined)
+        } catch (error) {
+          await safeStop(next)
+          if (scanner === next) scanner = null
+          throw error
+        }
+      }
 
       try {
-        await next.start(
+        // Prefer rear camera on phones; fall back for laptops that only have a front webcam.
+        const attempts: Array<string | MediaTrackConstraints> = [
           { facingMode: 'environment' },
-          { fps: 8, qrbox: { width: 240, height: 240 } },
-          (decoded) => {
-            if (cancelled || handledRef.current || busyRef.current) return
-            const token = decoded.trim()
-            if (!token) return
-            handledRef.current = true
-            void safeStop(next).finally(() => {
-              if (!cancelled) onScanRef.current(token)
-            })
-          },
-          () => undefined,
-        )
+          { facingMode: 'user' },
+        ]
+        let lastError: unknown
+        let started = false
+
+        for (const attempt of attempts) {
+          if (cancelled) return
+          try {
+            await tryStart(attempt)
+            started = true
+            break
+          } catch (error) {
+            lastError = error
+          }
+        }
+
+        if (!started && !cancelled) {
+          const cameras = await Html5Qrcode.getCameras()
+          if (!cameras.length) {
+            throw lastError instanceof Error
+              ? lastError
+              : new Error('Requested device not found')
+          }
+          await tryStart(cameras[0].id)
+          started = true
+        }
 
         if (cancelled) {
-          await safeStop(next)
+          if (scanner) await safeStop(scanner)
           return
+        }
+        if (!started) {
+          throw lastError instanceof Error ? lastError : new Error('Camera could not be started')
         }
         setStarting(false)
       } catch (error) {
         if (cancelled) {
-          await safeStop(next)
+          if (scanner) await safeStop(scanner)
           return
         }
         setStarting(false)
@@ -81,7 +120,7 @@ export default function StudentQrScanner({ busy, onScan, onClose }: StudentQrSca
           )
           return
         }
-        if (/NotFoundError|Requested device not found|no camera/i.test(message)) {
+        if (/NotFoundError|Requested device not found|no camera|OverconstrainedError/i.test(message)) {
           setCameraError('No camera was found on this device.')
           return
         }

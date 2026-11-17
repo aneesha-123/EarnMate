@@ -2,25 +2,36 @@ using EarnMate.Application.Auth;
 using EarnMate.Application.Contracts;
 using EarnMate.Application.Models.DTO;
 using EarnMate.Application.Notifications;
+using EarnMate.Application.Payments;
+using EarnMate.Domain.Entities.Shift;
 using Microsoft.Extensions.Logging;
 
 namespace EarnMate.Application.Candidates;
 
 public class CandidateListService : ICandidateListService
 {
+    private const byte ApplicationStatusHired = 4;
+    private const byte ApplicationStatusOffered = 6;
+
     private readonly ICandidateListRepository _candidates;
+    private readonly IPaymentRepository _payments;
+    private readonly IAppDbTransaction _transactions;
     private readonly ICheckInTokenProtector _tokens;
     private readonly INotificationDeliveryService _notifications;
     private readonly ILogger<CandidateListService> _logger;
 
     public CandidateListService(
         ICandidateListRepository candidates,
+        IPaymentRepository payments,
+        IAppDbTransaction transactions,
         ICheckInTokenProtector tokens,
         INotificationDeliveryService notifications,
         ILogger<CandidateListService> logger
     )
     {
         _candidates = candidates;
+        _payments = payments;
+        _transactions = transactions;
         _tokens = tokens;
         _notifications = notifications;
         _logger = logger;
@@ -126,7 +137,26 @@ public class CandidateListService : ICandidateListService
             applicationId,
             cancellationToken
         );
-        var result = await _candidates.HireAsync(employerUserId, applicationId, cancellationToken);
+
+        CandidateHireResult result;
+        try
+        {
+            result = await _transactions.ExecuteSerializableAsync(
+                ct => HireInsideTransactionAsync(employerUserId, applicationId, ct),
+                cancellationToken
+            );
+        }
+        catch (InvalidOperationException ex)
+            when (ex.Message.Contains("rolling back", StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                ex,
+                "Hire rolled back for ApplicationId {ApplicationId}",
+                applicationId
+            );
+            return CandidateHireResult.ConcurrencyConflict();
+        }
+
         if (result.Updated != 1 || detail is null || detail.StudentUserId <= 0)
         {
             return result;
@@ -138,14 +168,16 @@ public class CandidateListService : ICandidateListService
             escrow is > 0
                 ? $" Wage escrow is set{(escrow.HasValue ? $" ({escrow.Value:0.##})" : string.Empty)}."
                 : string.Empty;
+        var slotText =
+            result.SlotNumber is > 0 ? $" Payment slot {result.SlotNumber} was allocated." : string.Empty;
 
-        // Single notice for hire + escrow lock (only payment-status change that exists today).
+        // Allocation binds the funded slot — it is not a student payout or settlement.
         await _notifications.TryDeliverAsync(
             detail.StudentUserId,
             new CreateNotificationRequest
             {
                 Title = "You’re hired",
-                Message = $"You were hired for {shiftTitle}.{escrowText}",
+                Message = $"You were hired for {shiftTitle}.{escrowText}{slotText}",
                 Type = NotificationTypes.ApplicationHired,
                 ReferenceId = applicationId,
                 ReferenceType = NotificationReferenceTypes.ShiftApplication,
@@ -155,6 +187,123 @@ public class CandidateListService : ICandidateListService
         );
 
         return result;
+    }
+
+    private async Task<CandidateHireResult> HireInsideTransactionAsync(
+        int employerUserId,
+        int applicationId,
+        CancellationToken cancellationToken
+    )
+    {
+        var context = await _candidates.GetHireLockContextAsync(
+            employerUserId,
+            applicationId,
+            cancellationToken
+        );
+        if (context is null)
+        {
+            return CandidateHireResult.NotFound();
+        }
+
+        if (context.ApplicationStatus == ApplicationStatusHired)
+        {
+            return CandidateHireResult.AlreadyHired();
+        }
+
+        if (
+            context.ApplicationStatus != ApplicationStatusOffered
+            || context.ShiftStatus != (int)ShiftStatus.Published
+        )
+        {
+            return CandidateHireResult.InvalidState();
+        }
+
+        if (context.AcceptedAt is null)
+        {
+            return CandidateHireResult.NotAccepted();
+        }
+
+        if (context.StudentsNeeded <= 0)
+        {
+            return CandidateHireResult.CapacityFull();
+        }
+
+        if (
+            await _candidates.IsStudentHiredOnShiftAsync(
+                context.ShiftId,
+                context.StudentUserId,
+                cancellationToken
+            )
+        )
+        {
+            return CandidateHireResult.StudentAlreadyHired();
+        }
+
+        var hiredCount = await _candidates.CountHiredApplicationsForShiftAsync(
+            context.ShiftId,
+            cancellationToken
+        );
+        if (hiredCount >= context.StudentsNeeded)
+        {
+            return CandidateHireResult.CapacityFull();
+        }
+
+        var payments = await _payments.ListByShiftIdForUpdateAsync(
+            context.ShiftId,
+            cancellationToken
+        );
+        if (
+            PaymentSlotAllocationRules.StudentOrApplicationAlreadyAllocated(
+                payments,
+                context.StudentUserId,
+                applicationId
+            )
+        )
+        {
+            return CandidateHireResult.StudentAlreadyHired();
+        }
+
+        // Allocate the funded slot first, then mark hired. Either failure rolls both back
+        // via the ambient serializable transaction.
+        var allocated = await _payments.TryAllocateLowestAvailableFundedSlotAsync(
+            context.ShiftId,
+            context.StudentsNeeded,
+            context.StudentUserId,
+            applicationId,
+            cancellationToken
+        );
+        if (allocated is null)
+        {
+            return CandidateHireResult.NoFundedSlot();
+        }
+
+        var marked = await _candidates.TryMarkApplicationHiredAsync(
+            applicationId,
+            cancellationToken
+        );
+        if (!marked)
+        {
+            // Payment row was updated in this transaction — abort so allocation is not committed.
+            throw new InvalidOperationException(
+                "Application hire mark failed after payment allocation — rolling back."
+            );
+        }
+
+        var hours = (decimal)(context.EndsAt - context.StartsAt).TotalSeconds / 3600m;
+        var escrowAmount = decimal.Round(
+            hours * context.HourlyRateAmount,
+            2,
+            MidpointRounding.AwayFromZero
+        );
+
+        return CandidateHireResult.Ok(
+            applicationId,
+            context.StudentUserId,
+            context.ShiftId,
+            allocated.PaymentId,
+            allocated.SlotNumber,
+            escrowAmount
+        );
     }
 
     public async Task<int> DeclineAsync(

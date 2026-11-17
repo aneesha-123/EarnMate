@@ -38,6 +38,29 @@ public class EmployerRosterStudent
     public string AttendanceStatus { get; init; } = "Not Arrived";
     public bool NeedsCheckoutCorrection { get; init; }
     public bool HasQr { get; init; }
+
+    /// <summary>Allocated Payment.Id for this hire, when present.</summary>
+    public int? PaymentId { get; init; }
+
+    /// <summary>Backend remaining transferable amount (never client-calculated).</summary>
+    public decimal? PayableAmount { get; init; }
+
+    public string Currency { get; init; } = "INR";
+
+    /// <summary>Presentation label from EmployerPayoutStatusMapper.</summary>
+    public string PayoutStatusLabel { get; init; } = "Not eligible";
+
+    public bool PayButtonEnabled { get; init; }
+
+    public string? PayDisabledReason { get; init; }
+
+    public bool TransfersFeatureEnabled { get; init; }
+
+    public string? LatestTransferStatus { get; init; }
+
+    public string? LatestSettlementStatus { get; init; }
+
+    public int? LatestTransferId { get; init; }
 }
 
 public class EmployerRosterRow

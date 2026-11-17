@@ -1,6 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { readApiError } from '../../../services/authService'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  isApiConflictError,
+  readApiError,
+  readPublishConflictSlots,
+} from '../../../services/authService'
+import {
+  areAllRequiredSlotsFunded,
+  getPaymentsByShift,
+} from '../../../services/paymentService'
 import {
   getHourlyRates,
   getShiftRoles,
@@ -8,6 +16,8 @@ import {
   publishShift,
   saveShiftDraft,
 } from '../../../services/shiftService'
+import { DraftShiftPaymentsPanel } from '../components/DraftShiftPaymentsPanel'
+import { paymentKeys } from '../paymentKeys'
 import {
   customWindow,
   formatClockLabel,
@@ -59,6 +69,7 @@ function shiftWindow(presetIndex: number, hours: number) {
 }
 
 export function PostShiftPage() {
+  const queryClient = useQueryClient()
   const rolesQuery = useQuery({ queryKey: ['shift-roles'], queryFn: getShiftRoles })
   const skillsQuery = useQuery({ queryKey: ['skills'], queryFn: getSkills })
   const ratesQuery = useQuery({ queryKey: ['hourly-rates'], queryFn: getHourlyRates })
@@ -79,9 +90,21 @@ export function PostShiftPage() {
   const [radiusKm, setRadiusKm] = useState(2)
   const [skillsReady, setSkillsReady] = useState(false)
   const [shiftId, setShiftId] = useState<number | null>(null)
+  const [savedStudentsNeeded, setSavedStudentsNeeded] = useState(1)
+  const [published, setPublished] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
+
+  const paymentsQuery = useQuery({
+    queryKey: paymentKeys.byShift(shiftId ?? 0),
+    queryFn: () => getPaymentsByShift(shiftId!),
+    enabled: shiftId != null && shiftId > 0 && !published,
+  })
+  const allSlotsFunded = areAllRequiredSlotsFunded(
+    savedStudentsNeeded,
+    paymentsQuery.data ?? [],
+  )
 
   useEffect(() => {
     if (shiftRoleId == null && roleOptions.length > 0) {
@@ -153,11 +176,12 @@ export function PostShiftPage() {
     setCustomDate(todayInputValue())
     setCustomStartTime('16:30')
     setCustomEndTime('20:30')
-    setUrgent(false)
     setHourlyRateId(recommended?.id ?? null)
     setSkillIds(skillOptions.filter((item) => defaultSkillNames.includes(item.name)).map((item) => item.id))
     setRadiusKm(2)
     setShiftId(null)
+    setSavedStudentsNeeded(1)
+    setPublished(false)
     setNotice(null)
   }
 
@@ -184,7 +208,10 @@ export function PostShiftPage() {
         radiusKm,
       })
       setShiftId(saved.id)
-      showNotice('Updated Successfully', 'success')
+      setSavedStudentsNeeded(students)
+      setPublished(false)
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(saved.id) })
+      showNotice('Draft saved. Fund every student slot before publishing.', 'success')
     } catch (error) {
       showNotice(error instanceof Error ? error.message : readApiError(error), 'error')
     } finally {
@@ -197,12 +224,30 @@ export function PostShiftPage() {
       showNotice('Save the draft first.', 'error')
       return
     }
+    if (!allSlotsFunded) {
+      showNotice(
+        'Cannot publish yet. Every student slot must have a funded payment confirmed by the server.',
+        'error',
+      )
+      return
+    }
     setPublishing(true)
     try {
       await publishShift(shiftId)
-      showNotice('Updated Successfully', 'success')
+      setPublished(true)
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(shiftId) })
+      await queryClient.invalidateQueries({ queryKey: ['employer-shifts'] })
+      showNotice('Shift published.', 'success')
     } catch (error) {
-      showNotice(readApiError(error), 'error')
+      const slots = readPublishConflictSlots(error)
+      const message = readApiError(error)
+      showNotice(
+        isApiConflictError(error) && slots.length > 0
+          ? `${message} Unfunded slots: ${slots.join(', ')}.`
+          : message,
+        'error',
+      )
+      await queryClient.invalidateQueries({ queryKey: paymentKeys.byShift(shiftId) })
     } finally {
       setPublishing(false)
     }
@@ -449,19 +494,35 @@ export function PostShiftPage() {
               </div>
             </Section>
 
+            {shiftId != null && !published && (
+              <DraftShiftPaymentsPanel
+                shiftId={shiftId}
+                studentsNeeded={savedStudentsNeeded}
+                isDraft
+                onNotice={showNotice}
+              />
+            )}
+
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onPublish}
-                disabled={publishing}
+                disabled={publishing || saving || shiftId == null || published || !allSlotsFunded}
                 className="cursor-pointer rounded-xl bg-brand-600 px-5 py-3 text-sm font-extrabold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+                title={
+                  shiftId == null
+                    ? 'Save the draft first.'
+                    : !allSlotsFunded
+                      ? 'Fund every student slot before publishing.'
+                      : undefined
+                }
               >
                 {publishing ? 'Publishing…' : 'Publish Shift & Secure Escrow →'}
               </button>
               <button
                 type="button"
                 onClick={onSaveDraft}
-                disabled={saving}
+                disabled={saving || published}
                 className="cursor-pointer rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? 'Saving…' : 'Save Draft'}
@@ -471,7 +532,8 @@ export function PostShiftPage() {
               </button>
             </div>
             <p className="text-xs font-medium text-slate-500">
-              Save the draft first. Publish uses that saved shift to secure escrow, so the shift cannot go live until the draft is stored.
+              Save the draft, fund every student slot (server Funded + PaidAt), then publish. Checkout
+              alone does not unlock publish — the backend enforces the funding gate.
             </p>
           </div>
 

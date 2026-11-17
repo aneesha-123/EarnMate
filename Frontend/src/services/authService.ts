@@ -166,6 +166,20 @@ export async function resetPassword(resetToken: string, password: string, confir
   return response.data.message
 }
 
+export function isApiConflictError(error: unknown) {
+  return isAxiosError(error) && error.response?.status === 409
+}
+
+/** Phase 3B.6 publish conflict payload (unfundedSlots). */
+export function readPublishConflictSlots(error: unknown): number[] {
+  if (!isAxiosError(error)) return []
+  const data = error.response?.data as
+    | { data?: { unfundedSlots?: number[] } }
+    | undefined
+  const slots = data?.data?.unfundedSlots
+  return Array.isArray(slots) ? slots.filter((slot) => Number.isInteger(slot)) : []
+}
+
 export function readApiError(error: unknown) {
   if (!isAxiosError(error)) {
     if (error instanceof Error) return error.message
@@ -187,6 +201,10 @@ export function readApiError(error: unknown) {
     }
     if (data.message) return data.message
     if (data.title) return data.title
+  }
+
+  if (error.response?.status === 409) {
+    return 'This change conflicts with existing payment records.'
   }
 
   return 'Request failed.'

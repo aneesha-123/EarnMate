@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toDataURL } from 'qrcode'
-import { getColleges, readApiError } from '../../../services/authService'
+import {
+  getColleges,
+  isApiConflictError,
+  readApiError,
+} from '../../../services/authService'
 import {
   declineCandidate,
   generateCandidateQr,
@@ -13,7 +17,13 @@ import {
   shortlistCandidate,
   type CandidateListItem,
 } from '../../../services/candidateService'
+import {
+  countAvailableFundedSlots,
+  findAllocatedSlotForApplication,
+  getPaymentsByShift,
+} from '../../../services/paymentService'
 import { formatShiftWhen } from '../../../utils/shiftSchedule'
+import { paymentKeys } from '../paymentKeys'
 
 const tabs = [
   { id: 'all', label: 'All Candidates' },
@@ -111,6 +121,20 @@ export function EmployerCandidatesPage() {
     enabled: selectedId != null,
   })
   const hiredSelected = detailQuery.data?.statusName === 'hired' && detailQuery.data.id === selectedId
+  const shiftIdForPayments = detailQuery.data?.shiftId
+  const paymentsQuery = useQuery({
+    queryKey: paymentKeys.byShift(shiftIdForPayments ?? 0),
+    queryFn: () => getPaymentsByShift(shiftIdForPayments as number),
+    enabled: shiftIdForPayments != null && shiftIdForPayments > 0,
+  })
+  const availableFundedSlots = useMemo(
+    () => countAvailableFundedSlots(paymentsQuery.data ?? []),
+    [paymentsQuery.data],
+  )
+  const allocatedPayment = useMemo(() => {
+    if (selectedId == null) return undefined
+    return findAllocatedSlotForApplication(paymentsQuery.data ?? [], selectedId)
+  }, [paymentsQuery.data, selectedId])
   //Fetches and caches QR data
   const qrQuery = useQuery({
     queryKey: ['candidate-qr', selectedId],
@@ -129,6 +153,8 @@ export function EmployerCandidatesPage() {
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ['employer-candidates'] }),
       queryClient.invalidateQueries({ queryKey: ['employer-candidate'] }),
+      queryClient.invalidateQueries({ queryKey: ['employer-shifts'] }),
+      queryClient.invalidateQueries({ queryKey: paymentKeys.all }),
     ])
   }
 
@@ -149,8 +175,25 @@ export function EmployerCandidatesPage() {
   })
   const hire = useMutation({
     mutationFn: hireCandidate,
-    onSuccess: (result) => onSaved(`Wage placed in escrow${result.escrowAmount != null ? ` · ₹ ${result.escrowAmount}` : ''}.`),
-    onError: (error) => setNotice(readApiError(error)),
+    onSuccess: (result) => {
+      const slotText =
+        result.slotNumber != null ? ` · slot ${result.slotNumber}` : ''
+      const paymentText =
+        result.paymentId != null ? ` · payment #${result.paymentId}` : ''
+      return onSaved(
+        `Hired and funded slot allocated${slotText}${paymentText}${
+          result.escrowAmount != null ? ` · ₹ ${result.escrowAmount}` : ''
+        }.`,
+      )
+    },
+    onError: (error) => {
+      setNotice(
+        isApiConflictError(error)
+          ? readApiError(error) ||
+              'Hiring conflicts with current shift or payment allocation. Refresh and try again.'
+          : readApiError(error),
+      )
+    },
   })
   const generateQr = useMutation({
     mutationFn: () => generateCandidateQr(selectedId as number),
@@ -466,16 +509,39 @@ export function EmployerCandidatesPage() {
                 </p>
                 <p className="mt-1 text-[11px] font-medium text-slate-500">
                   {detail.acceptedAt
-                    ? 'The student accepted this offer. Confirm to hold the wage in escrow.'
+                    ? 'The student accepted this offer. Confirm allocates one funded payment slot to this hire (not a payout).'
                     : 'This stays off until the student accepts the offer.'}
                 </p>
+                {detail.statusName === 'hired' && allocatedPayment ? (
+                  <p className="mt-2 text-xs font-bold text-emerald-800">
+                    Allocated slot {allocatedPayment.slotNumber} · payment #{allocatedPayment.id}
+                  </p>
+                ) : (
+                  <p
+                    className={`mt-2 text-xs font-bold ${
+                      availableFundedSlots > 0 ? 'text-emerald-800' : 'text-rose-700'
+                    }`}
+                  >
+                    {paymentsQuery.isPending
+                      ? 'Checking funded slots…'
+                      : availableFundedSlots > 0
+                        ? `${availableFundedSlots} funded slot${availableFundedSlots === 1 ? '' : 's'} available for hire.`
+                        : 'No available funded slot — hire is blocked until a free Funded payment exists.'}
+                  </p>
+                )}
                 <button
                   type="button"
-                  disabled={busy || (detail.statusName !== 'offered' && detail.statusName !== 'accepted') || !detail.acceptedAt}
+                  disabled={
+                    busy ||
+                    hire.isPending ||
+                    (detail.statusName !== 'offered' && detail.statusName !== 'accepted') ||
+                    !detail.acceptedAt ||
+                    availableFundedSlots <= 0
+                  }
                   onClick={() => hire.mutate(detail.id)}
                   className="mt-3 w-full cursor-pointer rounded-xl bg-brand-700 px-3 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Confirm & Place in Escrow
+                  {hire.isPending ? 'Hiring…' : 'Confirm & Place in Escrow'}
                 </button>
                 {detail.statusName === 'hired' && (
                   <>

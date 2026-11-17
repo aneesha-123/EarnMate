@@ -54,6 +54,9 @@ export type CandidateAction = {
   status: string
   shiftId?: number
   studentUserId?: number
+  applicationId?: number
+  paymentId?: number | null
+  slotNumber?: number | null
   escrowAmount?: number | null
 }
 
