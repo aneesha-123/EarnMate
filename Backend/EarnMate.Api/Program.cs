@@ -14,7 +14,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
-
+using Azure.Identity;
 namespace EarnMate.Api
 {
     public class Program
@@ -22,6 +22,27 @@ namespace EarnMate.Api
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+            // Connect Azure Key Vault using Managed Identity
+            var keyVaultUri = new Uri("https://earnmate-kv-unique.vault.azure.net/");
+
+            builder.Configuration.AddAzureKeyVault(
+                keyVaultUri,
+                new DefaultAzureCredential()
+            );
+            var appInsightsConnectionString =
+            builder.Configuration["ApplicationInsights:ConnectionString"];
+
+            if (string.IsNullOrWhiteSpace(appInsightsConnectionString))
+            {
+                throw new InvalidOperationException(
+                    "Missing configuration: ApplicationInsights:ConnectionString. Check Azure Key Vault."
+                );
+            }
+
+            builder.Services.AddApplicationInsightsTelemetry(options =>
+            {
+                options.ConnectionString = appInsightsConnectionString;
+            });
 
             Log.Logger = new LoggerConfiguration()
                 .ReadFrom.Configuration(builder.Configuration)
@@ -31,6 +52,10 @@ namespace EarnMate.Api
 
             try
             {
+                var jwtKey = builder.Configuration["Jwt:Key"]
+                ?? throw new InvalidOperationException(
+                    "Missing configuration: Jwt:Key. Check Azure Key Vault."
+                );
                 builder.Host.UseSerilog();
 
                 builder.Services.AddControllers();
@@ -48,7 +73,7 @@ namespace EarnMate.Api
                             ValidIssuer = builder.Configuration["Jwt:Issuer"],
                             ValidAudience = builder.Configuration["Jwt:Audience"],
                             IssuerSigningKey = new SymmetricSecurityKey(
-                                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)
+                                Encoding.UTF8.GetBytes(jwtKey)
                             ),
                         };
 
@@ -82,7 +107,11 @@ namespace EarnMate.Api
                         "Frontend",
                         policy =>
                             policy
-                                .WithOrigins("http://localhost:5173", "http://localhost:5174")
+                                .WithOrigins(
+                                            "http://localhost:5173",
+                                            "http://localhost:5174",
+                                            "https://zealous-field-0b48e740f.4.azurestaticapps.net"
+                                        )
                                 .AllowAnyHeader()
                                 .AllowAnyMethod()
                                 .AllowCredentials()

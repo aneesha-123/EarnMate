@@ -9,3 +9,26 @@ logs/
 .env.local
 .env.development
 .env.production
+# Build outputs
+**/bin/
+**/obj/
+Backend_Build/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Word temporary files
+~$*.docx
+~WRL*.tmp
+
+# Environment and secrets
+.env*
+!*.example
+
+# Local publish output
+**/PublishProfiles/*.pubxml.user
+# Personal learning materials
+/Backend/docs/
+/Backend/sql/
