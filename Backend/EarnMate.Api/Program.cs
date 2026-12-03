@@ -97,7 +97,7 @@ namespace EarnMate.Api
                             },
                         };
                     });
-                builder.Services.AddAutoMapper(typeof(AuthProfile).Assembly);
+                builder.Services.AddAutoMapper(cfg => { }, typeof(AuthProfile).Assembly);
 
                 // Explicit origins + credentials required for SignalR negotiate / WebSockets
                 // from the Vite React app (not AllowAnyOrigin).
